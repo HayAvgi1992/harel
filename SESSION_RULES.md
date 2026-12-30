@@ -28,8 +28,20 @@ These rules are locked. If one has to change, update `DECISIONS.md` first.
 
 | Rule | Description |
 |------|-------------|
-| _TBD_ | _Filled in once the core decisions in DECISIONS.md are accepted._ |
-| Keep layers clean | Routes → Services → Data access. |
+| Code decides, not the LLM (§3) | The APPROVE / MANUAL_REVIEW status is computed only by deterministic rules in code. |
+| LLM extracts only (§3) | LLM output must match a strict schema and is validated before any rule uses it. |
+| LLM can't change the status (§3) | If the LLM writes the `reason`, it receives the decision as input and its output never changes `status`. |
+| Derived values are computed in code (§3) | E.g. `coagulation_status` and age are calculated from extracted values, not asked of the LLM. |
+| Single core entry point (§2) | All logic sits behind `review_case(documents) -> result`. The CLI only parses arguments, calls it and writes output. |
+| LLM gets text, never files (§4) | Only extracted (and filtered) text is sent to the LLM. PDF files are never uploaded. |
+| Partial results, not crashes (§4) | An unreadable document never aborts the review. Missing fields are `null`; a missing decision-required field → `MANUAL_REVIEW` naming the document and field; otherwise a warning. |
+| LLM never sees patient identifiers (§9) | Name, DOB, MRN and case number are read by code from headers. All patient mentions are replaced with placeholders, and Medicare ID, address and phones are deleted before any LLM call. |
+| No fallback to the LLM for identity (§9) | If identity can't be read, the fields are `null` and the case goes to `MANUAL_REVIEW`. Identifiers are never sent to the LLM to "help". |
+| Identity mismatch is material (§9) | Name, DOB or MRN differing across documents → `MANUAL_REVIEW`. |
+| Every extracted value is verified (§5) | Each value carries a quote and document/page. Code checks the quote exists in the sent text; otherwise the value is discarded as missing. |
+| One LLM call per document (§5) | Never merge documents into one extraction call. Cross-document comparison happens in code. |
+| Retry once, then fail safe (§5) | A failed or truncated LLM response is retried once; after that its fields are missing → `MANUAL_REVIEW`. |
+| Keep layers clean | CLI → `review_case` → ingestion / extraction / rules. |
 
 ---
 
@@ -52,7 +64,9 @@ Always:
 - Never execute or `eval` user-provided data.
 - Return and store sanitized error messages.
 - Keep secrets out of code and out of git.
-- _Add domain-specific rules once the assignment is known. Insurance data may include PII, so plan for masking it in logs._
+- Never send patient identifiers to the LLM (DECISIONS §9). The leak test must stay green.
+- Never log raw document text or patient identifiers.
+- Keep case data in memory only. Don't write it to disk except the requested output file.
 
 ---
 

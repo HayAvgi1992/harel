@@ -53,13 +53,24 @@ _Copied from PLAN.md → Assumptions._
 
 # Current Limitations
 
-- TBD
+- Only readable, text-based PDFs are supported (no OCR).
+- Patient identity is read from labeled header lines. A different header format isn't extracted automatically; the case goes to `MANUAL_REVIEW` instead of sending identifiers to the LLM (privacy over format flexibility).
+- Name redaction covers the identifier forms we find. Unexpected spelling variants could slip through.
+- De-identified clinical text is sent to an external LLM provider (Anthropic). The default model requires 30-day data retention on the provider side; an organization with a zero-data-retention agreement would need a model that supports it.
+- A correct value can be discarded if the model paraphrases instead of quoting (it then counts as missing and the case goes to manual review).
+- _More TBD_
 
 ---
 
 # Possible Future Improvements
 
-- TBD
+- HTTP API on top of `review_case` (no logic changes needed)
+- A database for storing review results
+- A cache keyed by document content, so the LLM isn't called again for the same case
+- Docker image
+- Local named-entity recognition (NER) to redact identifiers in any format before an LLM call
+- OCR, or sending PDFs directly to the LLM, for scanned or layout-heavy documents
+- _More TBD_
 
 ---
 

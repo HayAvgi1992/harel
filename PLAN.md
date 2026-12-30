@@ -15,13 +15,13 @@ Phased build plan: must-haves first, then should-haves, then nice-to-haves.
 No code until every box below is checked.
 
 - [x] Assignment requirements summarized in `ASSIGNMENT.md`
-- [ ] Requirements are broken down into must / should / nice (see Requirements Breakdown)
+- [x] Requirements are broken down into must / should / nice (see Requirements Breakdown)
 - [ ] Assumptions are listed and agreed on
-- [ ] Tech stack decision accepted (DECISIONS.md §1)
+- [x] Tech stack decision accepted (DECISIONS.md §1, §4, §5)
 - [ ] Core architecture decisions accepted
 - [ ] Code structure and module boundaries defined
 - [ ] All Phase 0–2 stories are **Ready**
-- [ ] API contract (or interface contract) drafted
+- [x] Interface contract drafted (CLI Contract, draft)
 - [ ] Open questions are empty or explicitly parked
 
 **Story status values:** `Draft` → `Ready` → `In progress` → `Done`
@@ -34,21 +34,47 @@ Every line of the assignment maps to a row here. Every row maps to a story.
 
 | # | Requirement (from ASSIGNMENT.md) | Priority | Story |
 |---|---|---|---|
-| R1 | TBD | Must / Should / Nice | |
+| R1 | Process **all** documents in a case (5 PDFs) | Must | TBD |
+| R2 | Extract request details: patient, requesting physician, procedure, CPT codes, diagnoses, date of service, facility | Must | TBD |
+| R3 | Extract medical info: nodule location and size, nodule characteristics, Lung-RADS, PET-CT result, malignancy risk, FEV1 / DLCO, lab and coagulation status, reason for choosing the procedure | Must | TBD |
+| R4 | Summarize the key medical findings | Must | TBD |
+| R5 | `APPROVE` logic: suspicious nodule + tissue-sampling recommendation + procedure matches findings and patient + no clear contraindication | Must | TBD |
+| R6 | `MANUAL_REVIEW` logic: insufficient info, material inconsistency between documents, or findings can't be linked to the procedure | Must | TBD |
+| R7 | Return a recommendation with a reason in the required JSON shape | Must | TBD |
+| R8 | The sample case produces `APPROVE` and the expected values | Must | TBD |
+| D1 | Deliverable: source code | Must | Phase 0–2 |
+| D2 | Deliverable: short run instructions | Must | 5.1 |
+| D3 | Deliverable: the full output for the sample case, committed | Must | TBD |
+| D4 | Deliverable: short explanation of how the recommendation is reached | Must | 5.1 |
+| D5 | Deliverable: known limitations and improvements with more time | Must | 5.1 |
 
 ## Assumptions
 
-Gaps in the assignment that we fill ourselves. Each one is also listed in the README.
+Gaps in the assignment that we fill ourselves. Each one is also listed in the README. **Status: proposed, not yet agreed.**
 
 | # | Assumption | Why |
 |---|---|---|
-| A1 | TBD | |
+| A1 | Input documents are readable, text-based PDFs that are easy to extract. Scanned or layout-heavy documents are a known limitation (OCR or native PDF input are future improvements). | All sample PDFs have an extractable text layer (DECISIONS §4). |
+| A2 | One case = one folder of PDFs. The system identifies each document's type from its content, not its filename. | Filenames from real senders aren't reliable. |
+| A3 | Output is in English. | The expected output and all source documents are in English. |
+| A4 | "Simple logic" means explicit, explainable rules that a reviewer can read in code. | The assignment says "simple logic" and asks for an explanation of how the recommendation is reached. |
+| A5 | The `reason` text is judged on meaning, not exact wording. | The assignment itself gives two different wordings for the same case. |
+| A6 | A wrong `APPROVE` is worse than an unnecessary `MANUAL_REVIEW`. When in doubt, the system routes to manual review. | Insurance setting: a human review is cheap; approving the wrong thing isn't. |
+| A7 | Documents carry labeled header lines with the patient's identity (`Patient` / `Name`, `DOB` / `Date of Birth`, `MRN` / `Medical Record`), as in the sample case. | Code reads identity from headers so the LLM never sees it (DECISIONS §9). |
 
 ## Open Questions
 
-- [ ] What exactly does the assignment require? (waiting for the brief)
-- [ ] Is there a required or preferred tech stack?
-- [ ] What is the deadline, and how is it submitted (repo / zip / demo)?
+- [ ] **Output shape: exact or superset?** The required JSON leaves out fields we must extract (physician, diagnoses, facility, nodule characteristics, PET-CT, malignancy risk, reason for the procedure). Should we keep the required keys exactly and add extra sections (e.g. `extracted_details`, `checks`, `warnings`, `evidence`)? → DECISIONS §7
+- [ ] **Which document conflicts are "material"?** The sample case has minor conflicts but is expected to come out `APPROVE`, so some conflicts must become warnings, not manual review. Observed in the sample:
+  - Age is "72-year-old" in the form and notes, but 73 by date of birth (and in the PFT report)
+  - CPT 31632 ("each additional lobe") is requested, but only one lobe (RUL) is targeted
+  - The form lists a PET-CT report as attached, but no PET-CT document is in the case. Its result is only quoted in the form and notes
+  - The form mentions a screening chest X-ray on 10/01; the notes and CT report describe the CT itself as the screening exam
+  → DECISIONS §6
+- [ ] **How does a reviewer run it without our API key?** They need their own Anthropic credentials to run live. Still open: committed sample output and a recorded-response mode for tests. → DECISIONS §8
+- [ ] **Which fields are "required for the decision"?** Needed for §4's unreadable-document rule. → DECISIONS §6
+- [ ] **Nullable output fields:** §4 returns missing fields as `null`, so the output schema must allow it. → DECISIONS §7
+- [ ] Deadline and submission format (repo link? demo?)
 
 ---
 
@@ -68,7 +94,6 @@ harel/
 ├── INTERVIEW_PREP.md
 ├── .env.example
 ├── .gitignore
-├── docker-compose.yml        # if accepted in DECISIONS
 │
 ├── app/                      # TBD
 └── tests/                    # TBD
@@ -153,20 +178,20 @@ Status: Draft · Depends on: DECISIONS §1
 
 ### Story 0.2: One-command local run
 
-Status: Draft · Depends on: DECISIONS §1
+Status: Draft · Depends on: DECISIONS §1, §2
 
 **As a** reviewer
-**I want** to start everything with a single command
-**So that** I can run the project without manual setup
+**I want** to install and run the tool with `pip install` plus one command
+**So that** I can review a case without manual setup
 
 **Tasks**
-- [ ] `Dockerfile` / `docker-compose.yml` (or equivalent)
-- [ ] Database init on first boot (if there's a DB)
-- [ ] Healthchecks on dependencies
+- [ ] Package entry point (`python -m <pkg> <case_dir>`)
+- [ ] CLI that calls `review_case` (a stub at this stage) and prints JSON
+- [ ] Clear error and non-zero exit code for a missing folder or missing API key
 
 **Acceptance criteria**
-- [ ] A fresh clone plus the documented command brings the app up
-- [ ] The app responds on the documented port
+- [ ] A fresh clone + venv + `pip install` + the documented command runs end-to-end (stub output)
+- [ ] Bad input gives a clear message, not a stack trace
 
 ---
 
@@ -201,7 +226,13 @@ _TBD. Likely candidates: structured logging, health endpoint, consistent error m
 
 ## Phase 4 — Nice-to-Haves
 
-_TBD_
+### Story 4.x: Docker image
+
+Status: Draft · Depends on: DECISIONS §2
+
+- [ ] `Dockerfile` that runs the CLI against a mounted case folder, with the API key passed via env
+
+_More TBD_
 
 ---
 
@@ -240,11 +271,17 @@ _TBD_
 
 ---
 
-## API Contract (Reference)
+## CLI Contract (Reference)
 
-| Method | Path | Story | Notes |
-|--------|------|-------|-------|
-| TBD | | | |
+_Draft. Finalized in Story 0.2._
+
+| Item | Contract |
+|------|----------|
+| Command | `python -m <pkg> <case_dir> [--output <file>]` |
+| Input | A folder with the case's PDF documents |
+| Output | The result JSON (see ASSIGNMENT.md) to stdout, or to `--output` |
+| Exit code | `0` on a completed review (APPROVE or MANUAL_REVIEW), non-zero on errors (bad input, LLM failure) |
+| Config | Anthropic credentials, model name and effort from environment variables (`.env.example`) |
 
 ---
 

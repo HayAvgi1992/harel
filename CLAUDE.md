@@ -28,23 +28,26 @@ Session rules are loaded below and apply to every session:
 
 ## Tech stack
 
-_Pending [DECISIONS.md §1](./DECISIONS.md). Copy the accepted choices here._
+_Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md). The remaining rows are pending._
 
 | Layer | Choice |
 |-------|--------|
-| Language / runtime | TBD |
-| Framework | TBD |
-| Storage | TBD |
+| Language / runtime | Python 3.11+ (§1) |
+| Interface | CLI only, core in `review_case(documents) -> result` (§2) |
+| PDF extraction | pdfplumber, text page by page (§4) |
+| LLM | Anthropic Claude via the official `anthropic` SDK; structured output into Pydantic models; model from env var, default `claude-opus-5-6` (§5) |
+| Schemas | Pydantic |
+| Storage | None. Results are output only (§2) |
 | Testing | TBD |
 | Lint / format | TBD |
-| Run (local) | TBD (e.g. docker-compose) |
+| Run (local) | `pip install` + one CLI command. Docker is a nice-to-have (§2) |
 
 ## Code conventions
 
 ### General
 - Write the smallest solution that satisfies the current story. Don't add abstractions for future features.
 - Readability comes before cleverness. A reviewer should follow the code without us explaining it.
-- Keep layers clean: routes/controllers → services → data access. Each module has one responsibility (see Module boundaries in PLAN.md).
+- Keep layers clean: CLI → `review_case` service → ingestion / extraction / rules. Each module has one responsibility (see Module boundaries in PLAN.md).
 - Keep functions focused and use descriptive names, avoiding non-standard abbreviations.
 - Only add comments that explain *why*, never *what*.
 - Never leave dead code, commented-out code or debug prints.
@@ -52,7 +55,7 @@ _Pending [DECISIONS.md §1](./DECISIONS.md). Copy the accepted choices here._
 
 ### Errors and validation
 - Validate all input at the boundary and reject unknown or invalid data with a clear error.
-- Use meaningful HTTP status codes and a consistent error response shape.
+- Fail with a clear error message and a non-zero exit code. Keep error output consistent.
 - Never leak stack traces or internals in responses.
 
 ### Style

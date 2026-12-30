@@ -24,21 +24,279 @@ What we give up, and when we would choose differently.
 
 ---
 
-## 1. Tech Stack
+## Decision Agenda
 
-Status: **Proposed** (waiting for the assignment)
+Decide in this order. Later decisions depend on earlier ones.
 
-**Context:** We need a stack that satisfies the assignment, that we can defend in the interview, and that lets the reviewer run everything in one command.
+| § | Topic | Status | Blocks |
+|---|-------|--------|--------|
+| 1 | Language and runtime | **Accepted** | Everything |
+| 2 | Interface (CLI / API) | **Accepted** | Code structure, run instructions |
+| 3 | Pipeline architecture: where AI ends and code begins | **Accepted** | §4–§8 |
+| 4 | Document ingestion (PDF → model input) | **Accepted** | Extraction stories |
+| 5 | LLM provider, model and structured output | **Accepted** | Extraction stories |
+| 6 | Decision rules: APPROVE criteria, material vs warning | Proposed (2 open questions) | Decision logic stories |
+| 7 | Output contract (exact vs superset) | Proposed | Output story |
+| 8 | Testing strategy for a non-deterministic component | Proposed | All stories |
+| 9 | Handling sensitive health data (PII / PHI) | **Accepted** | Logging, storage |
+
+The "Leaning" lines are first proposals to discuss, not decisions.
+
+---
+
+## 1. Language and Runtime
+
+Status: **Accepted**
+
+**Context:** We need a language with strong PDF tooling and LLM SDKs that the reviewer can run easily.
 
 **Options considered**
-- A: Python 3.11+ · FastAPI · PostgreSQL · pytest · docker-compose. This is the stack we used in `mcareers`, so the setup patterns are proven and fast for us.
-- B: Whatever stack the assignment specifies, or whatever Harel uses internally (to confirm: likely .NET / Java in an insurance company).
-- C: _Other, depending on the assignment (e.g. a frontend is required → add React / TypeScript)._
+- A: **Python 3.11+**. It has the best ecosystem for PDFs (pdfplumber, PyMuPDF) and LLMs (official SDKs, Pydantic for schemas), and it's proven in `mcareers`.
+- B: TypeScript / Node. Good LLM SDKs and Zod for schemas, but weaker PDF tooling.
+- C: .NET / Java. Possibly closer to Harel's internal stack, but slower to build in for this task and a heavier setup for the reviewer.
 
-**Decision:** TBD
+**Decision:** Python 3.11+.
 
 **Why**
-- TBD
+- The strongest PDF-parsing and LLM-SDK ecosystem.
+- Pydantic gives us strict, validated schemas for the LLM's output (needed by §3).
+- A proven setup from a previous project, so less time on tooling and more on the design.
+
+**Trade-off:** If Harel's stack is .NET or Java, we don't show familiarity with it. The design itself (extract → validate → rules) carries over to any language.
+
+---
+
+## 2. Interface (Run Mode)
+
+Status: **Accepted**
+
+**Context:** The deliverables are run instructions and the full output for the sample case. No HTTP API is required.
+
+**Options considered**
+- A: **CLI only**: `python -m <pkg> <case_dir>` prints or writes the JSON.
+- B: REST API only (FastAPI): `POST /cases` with a PDF upload.
+- C: CLI first, with a thin FastAPI endpoint as a should-have.
+
+**Decision:** A. **CLI only. No API for now.**
+
+- The core logic lives in one function, `review_case(documents) -> result`. The CLI is a thin wrapper around it, so an API can be added later without changing any logic.
+- **Docker is a nice-to-have**, not a should-have. `pip install` plus one command is enough.
+
+**Why**
+- The assignment doesn't ask for an HTTP API. An API brings upload handling, size limits and request validation, none of which are deliverables.
+- Docker adds little here: no database, nothing to orchestrate, and the reviewer needs their own API key either way.
+
+**Trade-off:** It doesn't look like a production service. We cover that by keeping the service boundary clean and listing what's missing as future improvements:
+- HTTP API
+- A database for storing review results
+- A cache keyed by document content, so the LLM isn't called again for the same case
+
+---
+
+## 3. Pipeline Architecture: where AI ends and code begins
+
+Status: **Accepted**
+
+**Context:** The assignment wants an AI solution with "simple logic" and an explanation of how the recommendation is reached. The question is who makes the decision: the LLM or our code.
+
+**Options considered**
+- A: **LLM end-to-end.** One prompt with all documents returns the full JSON, decision included. Fastest to build, but the decision isn't reproducible or testable, and it's hard to explain why it approved.
+- B: **LLM extracts, code decides.** The LLM fills a strict schema; code validates it, derives values, checks consistency and applies the rules.
+- C: B, plus LLM-answered judgment fields with evidence quotes, where code still makes the final call.
+
+**Decision:** B. **Our code makes the decision, not the LLM.**
+
+1. **The LLM extracts only.** It returns structured fields from the documents, matching a strict schema.
+2. **Our code:**
+   - validates the extracted fields
+   - derives values such as `coagulation_status` and age
+   - checks for inconsistencies between documents
+   - applies the APPROVE / MANUAL_REVIEW rules from the assignment
+3. **The LLM may write the `reason` text** from the code's decision and findings, but it **cannot change the status**.
+
+**Why**
+- The decision must be deterministic, testable and explainable to a reviewer.
+- An LLM decision can change between runs and can't be unit-tested.
+
+**Trade-off:** More code and schema design than an end-to-end prompt. The rule for "the procedure matches the findings" is scoped to this procedure family rather than general, and we'll state that as a limitation. Any judgment field that does come from the LLM (e.g. "is tissue sampling recommended?") still enters our code as data, so the rules decide.
+
+---
+
+## 4. Document Ingestion
+
+Status: **Accepted**
+
+**Context:** The input is the case's PDF documents. We need to decide what the LLM actually receives.
+
+**Options considered**
+- A: **Local text extraction**, then send the text to the LLM.
+- B: Send the PDF files directly to the LLM (native PDF input).
+- C: OCR pipeline.
+
+Libraries considered for A: **pdfplumber** (MIT, good layout and table handling), PyMuPDF (fast, but AGPL), pypdf (simple, loses layout).
+
+**Decision:** A, with **pdfplumber**.
+
+- Extract text **page by page, keeping page numbers**, so evidence can point to a document and page.
+- Send the **extracted text** to the LLM, never the PDF files.
+- **Not PyMuPDF:** its AGPL license isn't acceptable in an insurance product context.
+
+**Unreadable documents** (damaged, or no text layer):
+1. Extract what we can from the readable documents.
+2. Return the JSON with every field we could fill. Missing fields are `null`.
+3. If a field **required for the decision** is missing → `MANUAL_REVIEW`. The reason names the unreadable document and the missing field.
+4. If no decision-required field is missing → decide normally and add a **warning** naming the unreadable document.
+
+**Why**
+- **We control what reaches the LLM.** We can leave out personal details we don't want to share with an LLM, which protects customer privacy and keeps personal data away from the AI (see §9).
+- **Cheaper in tokens:** the model gets plain text instead of extracting it from full PDFs.
+- Deterministic and testable: the same PDF always gives the same text.
+
+**Trade-off:** Layout-only information can be lost. For example, the form's "Standard / Expedited" checkboxes extract as the same character, though no required field depends on them. Documented assumption: the PDFs are readable text PDFs. For scanned or layout-heavy documents, OCR or native PDF input are future improvements.
+
+---
+
+## 5. LLM Provider, Model and Structured Output
+
+Status: **Accepted**
+
+**Context:** Extraction (§3) must return valid, typed data matching our schema, from de-identified clinical text (§4, §9).
+
+**Options considered**
+- Provider: **Anthropic Claude** / OpenAI / a local model (e.g. via Ollama).
+- Calls: **one call per document** / one call with all documents.
+
+**Decision**
+
+1. **Provider:** Anthropic Claude through the official Python SDK, with structured output matching our Pydantic schema.
+2. **Model:** read from an environment variable. Default `claude-opus-5-6`. The effort level is set explicitly in config rather than left to the model's default.
+3. **Trust checks on every extracted value:**
+   - Every field may be `null`, so the model can say "not found" instead of inventing a value.
+   - Every value carries a **quote** and its **document / page** location.
+   - Code verifies the quote actually exists in the text we sent. **Unverified values are discarded and treated as missing.**
+   - On a failed or truncated response (incl. a schema-enforcement failure), **retry once**. If it fails again, the fields are missing → `MANUAL_REVIEW` (per §4).
+4. **One LLM call per document**, all using the same clinical schema, run **in parallel**, for readable documents only. Code merges and compares the results.
+5. The `reason` text is decided in §7. Either way, the status is fixed by code (§3).
+
+**Why one call per document, not one call for all documents**
+- Code can compare values across documents and decide what's a material inconsistency and what's only a warning (§6).
+- With one combined call, the model would merge everything into one answer and the comparison would happen inside the model. That breaks our rule that code makes the decision.
+- Cost is 5 calls instead of 1, still a few cents per case, and the calls run in parallel.
+
+**Why Claude, not a local model**
+- A local model was rejected: lower extraction quality and a heavy setup for the reviewer.
+- Since §9 already removes identifiers, the LLM only sees de-identified clinical text, so most of what a local model would protect is already protected.
 
 **Trade-off**
-TBD
+- We depend on an external provider and its availability.
+- **Data retention:** the default model requires 30-day data retention on the provider side. An organization with a zero-data-retention agreement would need a model that supports it (e.g. `claude-opus-5-5`). What's retained is de-identified clinical text only (§9). Listed in the limitations.
+- The quote check can reject a correct value if the model paraphrases instead of quoting. That fails safe (missing → manual review), and the prompt asks for verbatim quotes.
+
+---
+
+## 6. Decision Rules: APPROVE criteria, material vs warning
+
+Status: **Proposed** (two open questions at the end)
+
+**Context:** This is where the decision is made (§3). No REJECT path is required, so **every failed check leads to `MANUAL_REVIEW`**, never to a denial. That means we don't need clinical cut-offs for denying.
+
+**Proposed overall rule:** `APPROVE` only if criteria C1–C4 pass **and** no decision-required field is missing **and** there's no material inconsistency. Otherwise `MANUAL_REVIEW`, and the reason lists every failed check.
+
+**APPROVE criteria as code rules**
+
+| # | Assignment wording | Rule in code | Fields it needs |
+|---|---|---|---|
+| C1 | Suspicious nodule requiring workup | A nodule was found **and** its Lung-RADS category is 4A, 4B or 4X | Nodule location, size, Lung-RADS |
+| C2 | Medical recommendation for tissue sampling | The extracted "tissue sampling recommended" field is true, with a verified quote | That field and its quote |
+| C3 | Procedure matches findings and patient | The requested CPT codes include a lung biopsy code (31629) **and** the target lobe matches the nodule lobe in the CT **and** a reason for choosing the procedure is documented | CPT codes, procedure, nodule lobe, procedure rationale |
+| C4 | No clear contraindication in pre-procedure tests | `coagulation_status` is Normal **and** FEV1 % predicted ≥ threshold | PT, INR, PTT with reference ranges; FEV1 % |
+
+**`coagulation_status`:** "Normal" if PT, INR and PTT are all within **the lab's own printed reference ranges**. We don't invent clinical numbers for it.
+
+**Decision-required fields** (missing → `MANUAL_REVIEW`, per §4): patient identity plus the fields C1–C4 need. **Not decision-required** (missing → warning only): DLCO, SUVmax, PET-CT result, facility, physician, diagnoses, requested date.
+
+**Material inconsistency vs warning.** Code compares only the structured fields extracted from each document; free-text narrative isn't compared.
+
+| Check | Type | Sample case |
+|---|---|---|
+| Name, DOB or MRN differs between documents | **Material** | All match |
+| Nodule lobe, size (largest dimension) or Lung-RADS differs between documents | **Material** | All agree: RUL, 18 mm, 4B |
+| A stated age is off by 1 from the age computed from the DOB | Warning | Form and notes say 72; computed age is 73 |
+| CPT 31632 ("each additional lobe") requested, but only one lobe targeted | Warning | Yes |
+| A referenced report is missing, but its result is quoted elsewhere | Warning | PET-CT report |
+| An expected document is missing or unreadable | Material if it holds a decision-required field, otherwise a warning | None |
+
+**Expected result for the sample case:** `APPROVE` with 3 warnings.
+
+**Open questions**
+1. **FEV1 threshold for C4.** Proposed: ≥ 40% predicted, kept in config. Below it the case goes to manual review, not denial. Alternative: rely on the PFT report's own interpretation.
+2. **C1: does a high malignancy-risk score alone** (e.g. Brock ≥ 65%) also count as suspicious? Proposed: no, Lung-RADS 4A/4B/4X only.
+
+**Trade-off:** Where the line between material and warning sits is a judgment call. We make it explicit and configurable, and show every warning to the human reviewer. C3's rule is scoped to this procedure family (bronchoscopic lung biopsy), not general.
+
+---
+
+## 7. Output Contract
+
+Status: **Proposed**
+
+**Options considered**
+- A: Exactly the required shape.
+- B: **The required keys, unchanged, plus extra sections**: `extracted_details` (all R2/R3 fields), `checks` (each criterion → pass/fail + evidence), `warnings`.
+
+**Leaning:** B. Anything that reads only the required keys still works, and the extras show the reasoning the assignment asks us to explain.
+
+---
+
+## 8. Testing Strategy
+
+Status: **Proposed**
+
+**Proposed layers**
+- **Quote verification (§5):** an extracted value whose quote isn't in the sent text is discarded. Runs without an LLM.
+- **Privacy leak test (required, §9):** the text sent to the LLM contains none of the patient's identifiers. Runs without an LLM.
+- **Rules / decision logic:** pure unit tests on hand-built extraction objects, covering APPROVE plus each MANUAL_REVIEW trigger. No LLM involved.
+- **Pipeline:** tests with a fake LLM client that returns recorded responses. Deterministic and run in CI.
+- **Golden test (opt-in):** a live LLM run on the sample case, checking the expected values from ASSIGNMENT.md. Needs an API key.
+
+**Trade-off:** Recorded responses can drift from real model behavior, which is why the opt-in live golden test exists.
+
+---
+
+## 9. Sensitive Health Data: the LLM never sees patient identifiers
+
+Status: **Accepted**
+
+**Context:** The output must contain the patient's name, date of birth and MRN, but §4 keeps personal details away from the LLM. Who extracts the identifiers?
+
+**Options considered**
+- A: **Code reads the identifiers and redacts them before the LLM call.**
+- B: The LLM extracts everything, identifiers included.
+
+**Decision:** A. **Our code reads the identifiers; the LLM never sees them.**
+
+1. Code extracts **name, date of birth, MRN and case number** from the labeled header lines. It looks for known label variants: `Patient`, `Name`, `DOB`, `Date of Birth`, `MRN`, `Medical Record`, and the case / tracking number.
+2. Before any LLM call, code **replaces every mention of the patient** (including forms like "Mrs. Johnson") with placeholders such as `[PATIENT]`, and **deletes** the Medicare ID, address and phone numbers.
+3. The LLM receives **only clinical text without identifiers**. It doesn't need identity to extract clinical findings. Identity is only needed for the output, and code reads it from the headers.
+4. **Identity cross-check:** matching name, date of birth and MRN across documents is an exact code check. A mismatch is a **material inconsistency** → `MANUAL_REVIEW` (see §6).
+5. **Fail safe:** if identity can't be read (e.g. a different header format), the fields are `null` and the case goes to `MANUAL_REVIEW`. We **never fall back** to sending identifiers to the LLM.
+
+**Why**
+- Sending patient data to an external AI provider is only acceptable under a contract that guarantees zero data retention. We can avoid it, so we do.
+- Identity checks become deterministic and exact instead of depending on a model.
+
+**Option B, rejected:** simpler and works on any layout, but it exposes patient data to the AI provider and relies on a legal safeguard instead of a technical one.
+
+**Trade-off we accepted: privacy over format flexibility.** We protect patient personal data and don't send it to an external AI, at the cost of flexible extraction across document formats. A new format fails safe to `MANUAL_REVIEW` instead of leaking identifiers to the LLM.
+
+**Assumption:** documents carry labeled header lines, as in the sample case.
+
+**Limitations**
+- A document with a different header format won't have its identity extracted automatically.
+- Redaction is based on the identifiers we found. A spelling variant we don't anticipate could slip through. The leak test (below) guards the known forms.
+
+**Future improvement:** local named-entity recognition (NER) before any LLM call, to find and redact identifiers in any format without sending them out.
+
+**Required test (leak test):** the text sent to the LLM contains none of the patient's identifiers (name and its variants, DOB, MRN, Medicare ID, address, phone numbers).
+
+**Also:** don't log raw document text or patient identifiers by default, and keep data in memory only (no persistence).
