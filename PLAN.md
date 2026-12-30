@@ -14,7 +14,7 @@ Phased build plan: must-haves first, then should-haves, then nice-to-haves.
 
 No code until every box below is checked.
 
-- [ ] Assignment text is in `ASSIGNMENT.md`
+- [x] Assignment requirements summarized in `ASSIGNMENT.md`
 - [ ] Requirements are broken down into must / should / nice (see Requirements Breakdown)
 - [ ] Assumptions are listed and agreed on
 - [ ] Tech stack decision accepted (DECISIONS.md §1)

@@ -6,7 +6,7 @@ Entry point for Claude (and any developer) working in this repository.
 
 Home assignment for the **Harel Insurance (הראל ביטוח)** interview process.
 
-- **What we're building:** _TBD: 2–3 sentence summary once [ASSIGNMENT.md](./ASSIGNMENT.md) is filled in._
+- **What we're building:** an AI-based prior-authorization reviewer. It reads a case's medical documents (PDFs), extracts the key request and clinical data, summarizes the findings, applies simple decision logic and returns a structured JSON recommendation (`APPROVE` / `MANUAL_REVIEW`) with a reason. Full requirements are in [ASSIGNMENT.md](./ASSIGNMENT.md).
 - **Audience:** Harel reviewers. They judge correctness, code quality, clarity and the reasoning behind our trade-offs.
 - **Workflow:** plan first. No code is written for a story until that story is fully specified in PLAN.md and every decision it depends on is accepted in DECISIONS.md.
 
@@ -14,7 +14,7 @@ Home assignment for the **Harel Insurance (הראל ביטוח)** interview proc
 
 | File | Purpose |
 |------|---------|
-| [ASSIGNMENT.md](./ASSIGNMENT.md) | The original assignment text. Source of truth for requirements |
+| [ASSIGNMENT.md](./ASSIGNMENT.md) | Our summary of the assignment. Source of truth for requirements |
 | [PLAN.md](./PLAN.md) | Build roadmap: phases → stories → tasks → acceptance criteria |
 | [DECISIONS.md](./DECISIONS.md) | Architecture decisions and trade-offs |
 | [SESSION_RULES.md](./SESSION_RULES.md) | Rules for every implementation session |

@@ -67,7 +67,7 @@ _Copied from PLAN.md → Assumptions._
 
 | File | Purpose |
 |------|---------|
-| ASSIGNMENT.md | Original assignment |
+| ASSIGNMENT.md | Assignment summary and requirements |
 | PLAN.md | Build roadmap |
 | DECISIONS.md | Architecture decisions and trade-offs |
 | SESSION_RULES.md | Development rules per session |

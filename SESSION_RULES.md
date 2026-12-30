@@ -13,7 +13,7 @@ Each session focuses on **one story only** from `PLAN.md`.
    - **In scope**
    - **Out of scope**
 3. Read:
-   - `ASSIGNMENT.md` (re-check the exact requirement wording)
+   - `ASSIGNMENT.md` (re-check the requirements)
    - `PLAN.md`
    - `DECISIONS.md`
    - The schema file, if the story touches the database
