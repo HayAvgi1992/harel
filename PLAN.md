@@ -18,7 +18,7 @@ No code until every box below is checked.
 - [x] Requirements are broken down into must / should / nice (see Requirements Breakdown)
 - [ ] Assumptions are listed and agreed on
 - [x] Tech stack decision accepted (DECISIONS.md §1, §4, §5)
-- [ ] Core architecture decisions accepted
+- [x] Core architecture decisions accepted (DECISIONS §1–§9)
 - [ ] Code structure and module boundaries defined
 - [ ] All Phase 0–2 stories are **Ready**
 - [x] Interface contract drafted (CLI Contract, draft)
@@ -61,20 +61,23 @@ Gaps in the assignment that we fill ourselves. Each one is also listed in the RE
 | A5 | The `reason` text is judged on meaning, not exact wording. | The assignment itself gives two different wordings for the same case. |
 | A6 | A wrong `APPROVE` is worse than an unnecessary `MANUAL_REVIEW`. When in doubt, the system routes to manual review. | Insurance setting: a human review is cheap; approving the wrong thing isn't. |
 | A7 | Documents carry labeled header lines with the patient's identity (`Patient` / `Name`, `DOB` / `Date of Birth`, `MRN` / `Medical Record`), as in the sample case. | Code reads identity from headers so the LLM never sees it (DECISIONS §9). |
+| A8 | A Lung-RADS category of 4A, 4B or 4X (category 4 and above) means a suspicious nodule. The set is kept in config. | Source: the ACR Lung-RADS reporting standard. The documents give a value but don't define the scale (DECISIONS §6). |
+| A9 | Coagulation and lung function are judged by each report's own reference ranges and conclusion, not by fixed clinical cut-offs. | Avoids inventing clinical thresholds (DECISIONS §6). |
 
 ## Open Questions
 
-- [ ] **Output shape: exact or superset?** The required JSON leaves out fields we must extract (physician, diagnoses, facility, nodule characteristics, PET-CT, malignancy risk, reason for the procedure). Should we keep the required keys exactly and add extra sections (e.g. `extracted_details`, `checks`, `warnings`, `evidence`)? → DECISIONS §7
-- [ ] **Which document conflicts are "material"?** The sample case has minor conflicts but is expected to come out `APPROVE`, so some conflicts must become warnings, not manual review. Observed in the sample:
+- [x] **Output shape: exact or superset?** Required keys exactly, plus `non_critical_gaps`, `checks` and `extracted_details`. → DECISIONS §7
+- [x] **Which document conflicts are "material"?** The sample case has minor conflicts but is expected to come out `APPROVE`, so some conflicts must become non-critical gaps, not manual review. Observed in the sample:
   - Age is "72-year-old" in the form and notes, but 73 by date of birth (and in the PFT report)
   - CPT 31632 ("each additional lobe") is requested, but only one lobe (RUL) is targeted
   - The form lists a PET-CT report as attached, but no PET-CT document is in the case. Its result is only quoted in the form and notes
   - The form mentions a screening chest X-ray on 10/01; the notes and CT report describe the CT itself as the screening exam
   → DECISIONS §6
-- [ ] **How does a reviewer run it without our API key?** They need their own Anthropic credentials to run live. Still open: committed sample output and a recorded-response mode for tests. → DECISIONS §8
-- [ ] **Which fields are "required for the decision"?** Needed for §4's unreadable-document rule. → DECISIONS §6
-- [ ] **Nullable output fields:** §4 returns missing fields as `null`, so the output schema must allow it. → DECISIONS §7
+- [x] **How does a reviewer run it without our API key?** Live runs need their own Anthropic credentials. Tests run without credentials (fake LLM, fictional data), and the sample output is committed. → DECISIONS §7, §8
+- [x] **Which fields are "required for the decision"?** → DECISIONS §6
+- [x] **Nullable output fields:** missing values are `null`. → DECISIONS §7
 - [ ] Deadline and submission format (repo link? demo?)
+- [x] **Ask the Harel contact about our assumptions?** No. We don't ask now; our assumptions go in the submission email, in one line (Story 5.6).
 
 ---
 
@@ -239,6 +242,7 @@ _More TBD_
 ## Phase 5 — Submission Polish
 
 ### Story 5.1: README
+- [ ] Output section: the required shape is returned exactly as specified, plus sections added on purpose (`non_critical_gaps`, `checks` with citations, `extracted_details`). Nothing required was changed or removed.
 - [ ] How to run
 - [ ] How to run tests
 - [ ] Example requests / usage
@@ -256,6 +260,11 @@ _More TBD_
 
 ### Story 5.5: Clean-clone check
 - [ ] Clone into a fresh directory and follow only the README; it must work
+
+### Story 5.6: Submission email
+- [ ] Repo link and how to run it
+- [ ] One line summarizing our key assumptions (see Assumptions)
+- [ ] State clearly: the required output shape is returned exactly as specified, plus sections added on purpose (`non_critical_gaps`, `checks` with citations, `extracted_details`). Nothing required was changed or removed.
 
 ---
 

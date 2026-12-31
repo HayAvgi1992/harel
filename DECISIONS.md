@@ -35,12 +35,11 @@ Decide in this order. Later decisions depend on earlier ones.
 | 3 | Pipeline architecture: where AI ends and code begins | **Accepted** | §4–§8 |
 | 4 | Document ingestion (PDF → model input) | **Accepted** | Extraction stories |
 | 5 | LLM provider, model and structured output | **Accepted** | Extraction stories |
-| 6 | Decision rules: APPROVE criteria, material vs warning | Proposed (2 open questions) | Decision logic stories |
-| 7 | Output contract (exact vs superset) | Proposed | Output story |
-| 8 | Testing strategy for a non-deterministic component | Proposed | All stories |
+| 6 | Decision rules: APPROVE criteria, material vs non-critical gap | **Accepted** | Decision logic stories |
+| 7 | Output contract (exact vs superset) | **Accepted** | Output story |
+| 8 | Testing strategy for a non-deterministic component | **Accepted** | All stories |
 | 9 | Handling sensitive health data (PII / PHI) | **Accepted** | Logging, storage |
 
-The "Leaning" lines are first proposals to discuss, not decisions.
 
 ---
 
@@ -145,7 +144,7 @@ Libraries considered for A: **pdfplumber** (MIT, good layout and table handling)
 1. Extract what we can from the readable documents.
 2. Return the JSON with every field we could fill. Missing fields are `null`.
 3. If a field **required for the decision** is missing → `MANUAL_REVIEW`. The reason names the unreadable document and the missing field.
-4. If no decision-required field is missing → decide normally and add a **warning** naming the unreadable document.
+4. If no decision-required field is missing → decide normally and add a **non-critical gap** naming the unreadable document.
 
 **Why**
 - **We control what reaches the LLM.** We can leave out personal details we don't want to share with an LLM, which protects customer privacy and keeps personal data away from the AI (see §9).
@@ -179,7 +178,7 @@ Status: **Accepted**
 5. The `reason` text is decided in §7. Either way, the status is fixed by code (§3).
 
 **Why one call per document, not one call for all documents**
-- Code can compare values across documents and decide what's a material inconsistency and what's only a warning (§6).
+- Code can compare values across documents and decide what's a material inconsistency and what's only a non-critical gap (§6).
 - With one combined call, the model would merge everything into one answer and the comparison would happen inside the model. That breaks our rule that code makes the decision.
 - Cost is 5 calls instead of 1, still a few cents per case, and the calls run in parallel.
 
@@ -194,72 +193,151 @@ Status: **Accepted**
 
 ---
 
-## 6. Decision Rules: APPROVE criteria, material vs warning
+## 6. Decision Rules: APPROVE criteria, material vs non-critical gap
 
-Status: **Proposed** (two open questions at the end)
+Status: **Accepted**
 
-**Context:** This is where the decision is made (§3). No REJECT path is required, so **every failed check leads to `MANUAL_REVIEW`**, never to a denial. That means we don't need clinical cut-offs for denying.
+**Context:** This is where the decision is made (§3). No REJECT path is required, so **every failed or unclear check leads to `MANUAL_REVIEW`**, never to a denial. Doubt goes to a human (assumption A6).
 
-**Proposed overall rule:** `APPROVE` only if criteria C1–C4 pass **and** no decision-required field is missing **and** there's no material inconsistency. Otherwise `MANUAL_REVIEW`, and the reason lists every failed check.
+**Overall rule:** `APPROVE` only if criteria C1–C4 pass **and** no decision-required field is missing **and** there's no material inconsistency. Otherwise `MANUAL_REVIEW`, and the reason lists every failed check.
 
-**APPROVE criteria as code rules**
+**Principle:** the LLM only extracts facts with verified quotes (§5). It never judges plausibility or clinical fit. Every judgment below is a code rule over extracted, verified data.
 
-| # | Assignment wording | Rule in code | Fields it needs |
-|---|---|---|---|
-| C1 | Suspicious nodule requiring workup | A nodule was found **and** its Lung-RADS category is 4A, 4B or 4X | Nodule location, size, Lung-RADS |
-| C2 | Medical recommendation for tissue sampling | The extracted "tissue sampling recommended" field is true, with a verified quote | That field and its quote |
-| C3 | Procedure matches findings and patient | The requested CPT codes include a lung biopsy code (31629) **and** the target lobe matches the nodule lobe in the CT **and** a reason for choosing the procedure is documented | CPT codes, procedure, nodule lobe, procedure rationale |
-| C4 | No clear contraindication in pre-procedure tests | `coagulation_status` is Normal **and** FEV1 % predicted ≥ threshold | PT, INR, PTT with reference ranges; FEV1 % |
+### APPROVE criteria as code rules
 
-**`coagulation_status`:** "Normal" if PT, INR and PTT are all within **the lab's own printed reference ranges**. We don't invent clinical numbers for it.
+**C1. Suspicious nodule requiring workup**
+- Rule: a nodule was found **and** its Lung-RADS category is in the configured *suspicious set*.
+- **Suspicious set: `4A`, `4B`, `4X` (category 4 and above).**
+- **Source: the ACR Lung-RADS reporting standard** (American College of Radiology). The documents only give a value; they don't define the scale.
+- The suspicious set lives in **config, in one place, with the source named next to it**, so it's easy to change.
 
-**Decision-required fields** (missing → `MANUAL_REVIEW`, per §4): patient identity plus the fields C1–C4 need. **Not decision-required** (missing → warning only): DLCO, SUVmax, PET-CT result, facility, physician, diagnoses, requested date.
+**C2. Medical recommendation for tissue sampling**
+- Rule: the extracted "tissue sampling recommended" fact is present, with a verified quote.
 
-**Material inconsistency vs warning.** Code compares only the structured fields extracted from each document; free-text narrative isn't compared.
+**C3. Procedure matches the findings and the patient**
+- The request has **no lobe field**, so we don't compare lobe to lobe.
+- Rule: a **lung biopsy CPT code** is requested (31629) **and** there's a **documented reason for choosing the procedure that refers to the lesion's location**, with a verified quote.
+- The LLM only extracts the reason and its quote. It doesn't judge whether the reason is plausible.
+- If the link is unclear or the quote is missing → `MANUAL_REVIEW`.
+
+**C4. No clear contraindication in the pre-procedure tests**
+- An **explicit mapping in config** lists each expected test, the document it comes from, and what "OK" means **according to that document itself**:
+
+| Expected test | Source document | "OK" means |
+|---|---|---|
+| Coagulation (PT, INR, PTT) | Laboratory results | Every value within **the lab's own printed reference ranges** → `coagulation_status = "Normal"` |
+| Lung function (FEV1) | Pulmonary function test report | The **report's own conclusion** says the patient can tolerate the procedure, as a verified quote |
+
+- Rule: every expected test is **present and OK**.
+- **No fixed clinical cut-offs** (e.g. no "FEV1 ≥ 40%"). We rely on each report's own reference ranges and conclusion.
+- A missing test, a missing FEV1 value or a missing conclusion → `MANUAL_REVIEW`, naming the missing test. Never a denial.
+- The mapping must be easy to extend with more tests later, by adding a config entry rather than code.
+
+**Malignancy risk score (e.g. Brock, Mayo):** extracted and included in the `reason`, but it **doesn't change the decision**. Missing → non-critical gap only.
+
+### Decision-required fields
+
+Missing → `MANUAL_REVIEW` (per §4):
+- patient identity
+- Lung-RADS category
+- the tissue-sampling recommendation
+- lung biopsy CPT code and procedure
+- the procedure-choice reason referencing the lesion location
+- every expected test in the C4 mapping
+
+Not decision-required (missing → non-critical gap only): DLCO, SUVmax, PET-CT result, malignancy risk score, facility, physician, diagnoses, requested date.
+
+### Material inconsistency vs non-critical gap
+
+Code compares only the structured fields extracted from each document; free-text narrative isn't compared.
 
 | Check | Type | Sample case |
 |---|---|---|
 | Name, DOB or MRN differs between documents | **Material** | All match |
 | Nodule lobe, size (largest dimension) or Lung-RADS differs between documents | **Material** | All agree: RUL, 18 mm, 4B |
-| A stated age is off by 1 from the age computed from the DOB | Warning | Form and notes say 72; computed age is 73 |
-| CPT 31632 ("each additional lobe") requested, but only one lobe targeted | Warning | Yes |
-| A referenced report is missing, but its result is quoted elsewhere | Warning | PET-CT report |
-| An expected document is missing or unreadable | Material if it holds a decision-required field, otherwise a warning | None |
+| A stated age is off by 1 from the age computed from the DOB | Non-critical gap | Form and notes say 72; computed age is 73 |
+| CPT 31632 ("each additional lobe") requested, but only one lobe targeted | Non-critical gap | Yes |
+| A referenced report is missing, but its result is quoted elsewhere | Non-critical gap | PET-CT report |
+| An expected document is missing or unreadable | Material if it holds a decision-required field, otherwise a non-critical gap | None |
 
-**Expected result for the sample case:** `APPROVE` with 3 warnings.
+**Expected result for the sample case:** `APPROVE` with 3 non-critical gaps.
 
-**Open questions**
-1. **FEV1 threshold for C4.** Proposed: ≥ 40% predicted, kept in config. Below it the case goes to manual review, not denial. Alternative: rely on the PFT report's own interpretation.
-2. **C1: does a high malignancy-risk score alone** (e.g. Brock ≥ 65%) also count as suspicious? Proposed: no, Lung-RADS 4A/4B/4X only.
-
-**Trade-off:** Where the line between material and warning sits is a judgment call. We make it explicit and configurable, and show every warning to the human reviewer. C3's rule is scoped to this procedure family (bronchoscopic lung biopsy), not general.
+**Trade-off**
+- Relying on each report's own reference ranges and conclusions avoids inventing clinical thresholds. The cost is that a report without a clear conclusion always goes to manual review.
+- Where the line between material and non-critical gap sits is a judgment call. It's explicit, configurable, and every non-critical gap is shown to the human reviewer.
+- C3 is scoped to this procedure family (bronchoscopic lung biopsy), not general.
 
 ---
 
 ## 7. Output Contract
 
-Status: **Proposed**
+Status: **Accepted**
+
+**Context:** The required JSON shape doesn't include all the fields we must extract (R2, R3), and it has no place for the checks or the non-critical gaps. The `reason` and `finding` texts must come from somewhere.
 
 **Options considered**
-- A: Exactly the required shape.
-- B: **The required keys, unchanged, plus extra sections**: `extracted_details` (all R2/R3 fields), `checks` (each criterion → pass/fail + evidence), `warnings`.
+- A: Exactly the required shape, nothing more.
+- B: **The required keys, exactly as specified, plus extra sections after them.**
+- For `reason`: a **template filled in by code**, or a second LLM call that writes it from the decision.
 
-**Leaning:** B. Anything that reads only the required keys still works, and the extras show the reasoning the assignment asks us to explain.
+**Decision:** B, with `reason` from a template.
+
+1. **The required keys stay exactly as specified.** Nothing required is changed or removed.
+2. **Three extra sections, added on purpose, after the required keys:**
+   - `non_critical_gaps`: a list of items, each with a `code` and a `description` (e.g. `AGE_MISMATCH`: "Stated age 72, computed age 73"). They're reported but don't block approval. *(Deliberately named "non-critical gaps", not "warnings".)*
+   - `checks`: C1–C4, each with pass/fail and its **citations** (document, page, quote).
+   - `extracted_details`: everything we extract that has no place in the required keys: physician, diagnoses, facility, nodule characteristics, PET-CT, malignancy risk scores, and the reason for choosing the procedure.
+3. **Missing values are `null`** (§4).
+4. **`reason` is built by a template in code** from the checks and extracted values. For `APPROVE` it summarizes the supporting findings (including the risk score); for `MANUAL_REVIEW` it lists every failed check and missing field.
+5. **`clinical_summary.finding` is built by code** from the Lung-RADS result and the nodule location (e.g. "Suspicious right upper lobe pulmonary nodule").
+6. **The sample case's output is committed** under `output/` (deliverable D3).
+
+**Why**
+- Anything that reads only the required keys keeps working.
+- The extra sections show the reasoning the assignment asks us to explain, with evidence a human reviewer can check.
+- A template reason is the same every run, testable, needs no extra LLM call, and can never contradict the status (§3).
+
+**Trade-off:** The template's wording is less natural than LLM prose. Per assumption A5, the reason is judged on meaning, not exact wording. The output is larger than the required shape, so the README and the submission email state clearly what was added and why.
 
 ---
 
 ## 8. Testing Strategy
 
-Status: **Proposed**
+Status: **Accepted**
 
-**Proposed layers**
-- **Quote verification (§5):** an extracted value whose quote isn't in the sent text is discarded. Runs without an LLM.
-- **Privacy leak test (required, §9):** the text sent to the LLM contains none of the patient's identifiers. Runs without an LLM.
-- **Rules / decision logic:** pure unit tests on hand-built extraction objects, covering APPROVE plus each MANUAL_REVIEW trigger. No LLM involved.
-- **Pipeline:** tests with a fake LLM client that returns recorded responses. Deterministic and run in CI.
-- **Golden test (opt-in):** a live LLM run on the sample case, checking the expected values from ASSIGNMENT.md. Needs an API key.
+**Context:** The LLM is non-deterministic and needs credentials, and the sample PDFs aren't in the repo (`harel_task/` is git-ignored). Tests from a clean clone must still run and prove the decision logic.
 
-**Trade-off:** Recorded responses can drift from real model behavior, which is why the opt-in live golden test exists.
+**Options considered (test data)**
+- A: **Fictional test data we write ourselves**: short text documents and fake LLM answers modeled on the real ones.
+- B: Recorded real Claude answers from one run on the sample case.
+
+**Decision:** A, fictional test data. **Nothing derived from the real documents goes in the repo, except the required sample output (§7).**
+
+**Tools:** pytest for tests, ruff for linting and formatting.
+
+**Test layers**
+1. **Unit tests (no LLM, no PDFs):**
+   - criteria C1–C4
+   - the material vs non-critical gap table
+   - deriving `coagulation_status` and age
+   - quote verification (§5): an unverified value is discarded
+   - privacy leak test (§9): the text sent to the LLM contains none of the patient's identifiers
+   - the `reason` and `finding` templates
+2. **Pipeline test:** the full `review_case` with a **fake LLM client** returning prepared answers. Deterministic, runs anywhere.
+3. **Failure paths**, each ending in `MANUAL_REVIEW` with a clear reason that names what failed:
+   - an unreadable PDF holding a decision-required field
+   - a missing expected test (e.g. no coagulation results)
+   - an extracted value whose quote isn't in the sent text
+   - an LLM call that fails, and fails again on retry
+   - unreadable patient identity / identity mismatch between documents
+4. **End-to-end test (opt-in):** the real sample PDFs plus a live Claude call, checked against the expected-values table in ASSIGNMENT.md. **Skipped** unless a case-folder path and credentials are set.
+
+**Why**
+- Every rule and every failure path is proven without an LLM or real data.
+- Fictional data makes edge cases easy (abnormal coagulation, missing conclusion) that the single real case doesn't have.
+- No real-document content leaks into a public repo.
+
+**Trade-off:** Fake LLM answers can drift from how the real model behaves. The opt-in end-to-end test on the real case covers that, but it needs the PDFs and credentials, so it isn't part of the default run.
 
 ---
 

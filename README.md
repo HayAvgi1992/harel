@@ -45,6 +45,20 @@ _TBD_
 
 ---
 
+# Output
+
+The required output shape is returned **exactly as specified** in the assignment. After the required keys, we added three sections **on purpose**:
+
+| Section | What it holds |
+|---------|---------------|
+| `non_critical_gaps` | Issues that don't block approval, each with a `code` and a `description` |
+| `checks` | Each approval criterion (C1–C4) with pass/fail and its citations (document, page, quote) |
+| `extracted_details` | Extracted fields that have no place in the required keys (physician, diagnoses, facility, nodule characteristics, PET-CT, risk scores, procedure rationale) |
+
+Nothing required was changed or removed. The full output for the sample case is in `output/`.
+
+---
+
 # Assumptions
 
 _Copied from PLAN.md → Assumptions._

@@ -28,7 +28,7 @@ Session rules are loaded below and apply to every session:
 
 ## Tech stack
 
-_Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md). The remaining rows are pending._
+_Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 
 | Layer | Choice |
 |-------|--------|
@@ -38,8 +38,8 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md). The remaining
 | LLM | Anthropic Claude via the official `anthropic` SDK; structured output into Pydantic models; model from env var, default `claude-opus-5-6` (§5) |
 | Schemas | Pydantic |
 | Storage | None. Results are output only (§2) |
-| Testing | TBD |
-| Lint / format | TBD |
+| Testing | pytest; fictional test data; fake LLM client; opt-in live end-to-end test (§8) |
+| Lint / format | ruff (lint + format) (§8) |
 | Run (local) | `pip install` + one CLI command. Docker is a nice-to-have (§2) |
 
 ## Code conventions
@@ -59,7 +59,10 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md). The remaining
 - Never leak stack traces or internals in responses.
 
 ### Style
-- _Stack-specific rules (type hints, formatter, naming, file layout) go here after DECISIONS.md §1 is accepted._
+- Python 3.11+, full type hints on public functions.
+- `ruff check` and `ruff format` must pass before every commit.
+- snake_case for functions, variables and modules; PascalCase for classes and Pydantic models.
+- Clinical rules and thresholds live in config, not in rule code (DECISIONS §6).
 
 ### Testing
 - Test behavior, not implementation.

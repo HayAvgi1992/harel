@@ -34,13 +34,19 @@ These rules are locked. If one has to change, update `DECISIONS.md` first.
 | Derived values are computed in code (§3) | E.g. `coagulation_status` and age are calculated from extracted values, not asked of the LLM. |
 | Single core entry point (§2) | All logic sits behind `review_case(documents) -> result`. The CLI only parses arguments, calls it and writes output. |
 | LLM gets text, never files (§4) | Only extracted (and filtered) text is sent to the LLM. PDF files are never uploaded. |
-| Partial results, not crashes (§4) | An unreadable document never aborts the review. Missing fields are `null`; a missing decision-required field → `MANUAL_REVIEW` naming the document and field; otherwise a warning. |
+| Partial results, not crashes (§4) | An unreadable document never aborts the review. Missing fields are `null`; a missing decision-required field → `MANUAL_REVIEW` naming the document and field; otherwise a non-critical gap. |
 | LLM never sees patient identifiers (§9) | Name, DOB, MRN and case number are read by code from headers. All patient mentions are replaced with placeholders, and Medicare ID, address and phones are deleted before any LLM call. |
 | No fallback to the LLM for identity (§9) | If identity can't be read, the fields are `null` and the case goes to `MANUAL_REVIEW`. Identifiers are never sent to the LLM to "help". |
 | Identity mismatch is material (§9) | Name, DOB or MRN differing across documents → `MANUAL_REVIEW`. |
 | Every extracted value is verified (§5) | Each value carries a quote and document/page. Code checks the quote exists in the sent text; otherwise the value is discarded as missing. |
 | One LLM call per document (§5) | Never merge documents into one extraction call. Cross-document comparison happens in code. |
 | Retry once, then fail safe (§5) | A failed or truncated LLM response is retried once; after that its fields are missing → `MANUAL_REVIEW`. |
+| No clinical judgment by the LLM (§6) | The LLM extracts facts and quotes only. Plausibility and clinical fit are code rules over verified data. |
+| Clinical rules live in config (§6) | The Lung-RADS suspicious set (with its ACR source) and the expected-tests mapping are config, in one place, not hard-coded in rule logic. |
+| Doubt goes to a human (§6) | A failed, unclear or missing check → `MANUAL_REVIEW`, naming what failed. There is no denial path. |
+| Required output keys are untouched (§7) | Required keys exactly as specified. Additions go only in `non_critical_gaps`, `checks` and `extracted_details`, after them. |
+| `reason` and `finding` come from code (§7) | Both are built from templates over checks and extracted values. No LLM call writes them. |
+| No real-document data in the repo (§8) | Tests use fictional data only. The only committed content derived from real documents is the required sample output in `output/`. |
 | Keep layers clean | CLI → `review_case` → ingestion / extraction / rules. |
 
 ---
@@ -67,6 +73,7 @@ Always:
 - Never send patient identifiers to the LLM (DECISIONS §9). The leak test must stay green.
 - Never log raw document text or patient identifiers.
 - Keep case data in memory only. Don't write it to disk except the requested output file.
+- Never commit the sample PDFs, text extracted from them, or recorded LLM answers about them.
 
 ---
 
