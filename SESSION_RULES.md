@@ -47,6 +47,7 @@ These rules are locked. If one has to change, update `DECISIONS.md` first.
 | Required output keys are untouched (§7) | Required keys exactly as specified. Additions go only in `non_critical_gaps`, `checks` and `extracted_details`, after them. |
 | `reason` and `finding` come from code (§7) | Both are built from templates over checks and extracted values. No LLM call writes them. |
 | No real-document data in the repo (§8) | Tests use fictional data only. The only committed content derived from real documents is the required sample output in `output/`. |
+| Document type from a fixed list (§10) | The LLM classifies each document against the config list with a verified title quote. Unknown or unverified → `MANUAL_REVIEW`. |
 | Keep layers clean | CLI → `review_case` → ingestion / extraction / rules. |
 
 ---

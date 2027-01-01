@@ -39,6 +39,7 @@ Decide in this order. Later decisions depend on earlier ones.
 | 7 | Output contract (exact vs superset) | **Accepted** | Output story |
 | 8 | Testing strategy for a non-deterministic component | **Accepted** | All stories |
 | 9 | Handling sensitive health data (PII / PHI) | **Accepted** | Logging, storage |
+| 10 | Document type identification | **Accepted** | Extraction, C4 mapping |
 
 
 ---
@@ -315,6 +316,8 @@ Status: **Accepted**
 
 **Tools:** pytest for tests, ruff for linting and formatting.
 
+**Fixture PDFs are generated at test time** with a dev-only PDF writer (`reportlab`) from fictional text. No binary fixtures in the repo: the test data stays readable and reviewable as text.
+
 **Test layers**
 1. **Unit tests (no LLM, no PDFs):**
    - criteria C1–C4
@@ -378,3 +381,29 @@ Status: **Accepted**
 **Required test (leak test):** the text sent to the LLM contains none of the patient's identifiers (name and its variants, DOB, MRN, Medicare ID, address, phone numbers).
 
 **Also:** don't log raw document text or patient identifiers by default, and keep data in memory only (no persistence).
+
+---
+
+## 10. Document Type Identification
+
+Status: **Accepted**
+
+**Context:** The C4 expected-tests mapping ("coagulation comes from the laboratory results") and the cross-document checks need to know which document is which. Assumption A2 says type is decided by content, not filename.
+
+**Options considered**
+- A: **The LLM classifies the document's meaning against a fixed list in config**, with a verified quote of the title line.
+- B: Code matches keywords in the title.
+
+**Decision:** A.
+
+- The type is extracted in the same per-document call as the other facts (§5), from the **fixed list in `clinical_rules.toml`**.
+- The title quote is verified like every other value (§5).
+- **Unknown type or unverified quote → `MANUAL_REVIEW`.**
+- The fixed list is an assumption (A10). It's stated in the submission email and lives in config, so it's easy to extend.
+- **Known types and required tests are two separate lists.** A known type is one we can recognize; a required test (§6, C4) is one that must be present. The **PET-CT report is known but not required**: it's recognized if it arrives, and the sample case still gives `APPROVE` without it.
+
+**Why**
+- Reuses the existing quote verification instead of adding a second mechanism.
+- Classifying by meaning doesn't break when a title is worded differently ("Laboratory Report" vs "Lab Results").
+
+**Trade-off:** A document of a type not on the list always sends the case to manual review, even if it's irrelevant to the decision. That's deliberate (A6): an unknown document is doubt, and doubt goes to a human. The fix is a config entry.

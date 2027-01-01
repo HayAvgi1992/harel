@@ -51,6 +51,7 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 - Keep functions focused and use descriptive names, avoiding non-standard abbreviations.
 - Only add comments that explain *why*, never *what*.
 - Never leave dead code, commented-out code or debug prints.
+- Logging: standard `logging` in every module. Each stage logs start, each attempt, and stop with its reason, so a failure shows which stage it fell in. Never log document text or patient identifiers.
 - Configuration comes from environment variables. Keep `.env.example` up to date and never commit `.env`.
 
 ### Errors and validation
