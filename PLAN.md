@@ -201,25 +201,26 @@ Depends on: Story X.Y, DECISIONS §N
 
 ### Story 0.1: Project setup and settings
 
-Status: Ready · Requirement: D1 · Depends on: DECISIONS §1, §5, §8
+Status: Done · Requirement: D1 · Depends on: DECISIONS §1, §5, §8
 
 **As a** developer **I want** an installable package with pinned dependencies, settings from env vars and a working test/lint setup **so that** every later story starts from a clean, runnable base.
 
 **Tasks**
-- [ ] `pyproject.toml`: runtime deps (`anthropic`, `pdfplumber`, `pydantic`), dev deps (`pytest`, `ruff`), ruff and pytest config
-- [ ] `.env.example` with the Anthropic credentials, model name (default `claude-opus-5-6`) and effort
-- [ ] Add Python entries to `.gitignore` (`.venv/`, `__pycache__/`, caches)
-- [ ] `priorauth/settings.py`: reads model and effort from env, with defaults
-- [ ] Empty `priorauth/__init__.py`, `tests/` folder
+- [x] `pyproject.toml`: runtime deps (`anthropic`, `pdfplumber`, `pydantic`), dev deps (`pytest`, `ruff`), ruff and pytest config
+- [x] `.env.example` with the Anthropic credentials, model name (default `claude-opus-5-6`) and effort
+- [x] Add Python entries to `.gitignore` (`.venv/`, `__pycache__/`, caches)
+- [x] `priorauth/settings.py`: reads model and effort from env, with defaults
+- [x] Load `.env` automatically (python-dotenv); shell variables take precedence (DECISIONS §5)
+- [x] Empty `priorauth/__init__.py`, `tests/` folder
 
 **Acceptance criteria**
-- [ ] Fresh venv + `pip install -e ".[dev]"` succeeds
-- [ ] `pytest` and `ruff check` both run green with one command each
-- [ ] Settings use defaults when env vars are unset and env values when set
+- [x] Fresh venv + `pip install -e ".[dev]"` succeeds
+- [x] `pytest` and `ruff check` both run green with one command each
+- [x] Settings use defaults when env vars are unset and env values when set
 
 **Tests**
-- [ ] Happy path: defaults load
-- [ ] Failure path: an invalid effort value is rejected with a clear error
+- [x] Happy path: defaults load
+- [x] Failure path: an invalid effort value is rejected with a clear error
 
 ---
 

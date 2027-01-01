@@ -18,23 +18,37 @@ _TBD: diagram_
 
 # Prerequisites
 
-- TBD
+- Python 3.11+
+- Anthropic credentials, for live runs only (tests don't need them)
 
 ---
 
 # How to Run
 
 ```bash
-cp .env.example .env
-# TBD
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+cp .env.example .env               # optional: API key, model or effort
+
+# The review command arrives with Story 0.2
 ```
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `PRIORAUTH_MODEL` | `claude-opus-5-6` | Claude model used for extraction |
+| `PRIORAUTH_EFFORT` | `high` | Effort level: `low`, `medium`, `high`, `xhigh`, `max` |
+
+`.env` in the working directory is loaded automatically. Variables already set in your shell take precedence over it.
 
 ---
 
 # Running Tests
 
 ```bash
-# TBD
+pytest                              # full suite, no credentials or network needed
+ruff check && ruff format --check   # lint and format
 ```
 
 ---

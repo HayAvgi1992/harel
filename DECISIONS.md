@@ -169,7 +169,8 @@ Status: **Accepted**
 **Decision**
 
 1. **Provider:** Anthropic Claude through the official Python SDK, with structured output matching our Pydantic schema.
-2. **Model:** read from an environment variable. Default `claude-opus-5-6`. The effort level is set explicitly in config rather than left to the model's default.
+2. **Model:** read from an environment variable. Default `claude-opus-5-6`. The effort level is set explicitly in config rather than left to the model's default: `PRIORAUTH_EFFORT`, default **`high`** (the model's own default is `medium`). Extraction feeds a clinical decision, so we favor accuracy over cost; the volume is a handful of calls per case.
+   - **Configuration source:** environment variables, plus a `.env` file in the working directory loaded automatically with `python-dotenv`. Shell variables take precedence over the file. One extra dependency is worth a frictionless run for the reviewer: copy `.env.example`, edit, run. No manual `source` step.
 3. **Trust checks on every extracted value:**
    - Every field may be `null`, so the model can say "not found" instead of inventing a value.
    - Every value carries a **quote** and its **document / page** location.

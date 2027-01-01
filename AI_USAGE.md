@@ -23,6 +23,8 @@ _Fill this in during the project. Add entries as they happen, not from memory at
 | 2026-12-31 | Decisions §7, §8 | Proposed the extra output sections, a template `reason`, and fictional test data | Accepted, with "warnings" renamed to "non-critical gaps". Also required the README and the submission email to say that nothing in the required output was changed |
 | 2026-12-31 | Code structure, §10 | Drafted the modules and their boundaries; noticed that no decision covered how a document's type is identified | Accepted, and added logging per stage (start, attempt, stop with reason) so a failure shows where it fell. Clarified that known document types and required tests are two separate lists: PET-CT is known, not required |
 | 2026-12-31 | Stories, Phases 0–2 | Drafted 14 stories with tasks, acceptance criteria and tests | Accepted, after settling the open questions: test PDFs are generated at test time, and age is checked against the requested date of service |
+| 2026-12-31 | Story 0.1 | Wrote `pyproject.toml`, `.env.example`, `settings.py` and its tests; proposed `high` as the default effort | No change |
+| 2027-01-01 | Story 0.1 | Proposed no automatic `.env` loading, to avoid an extra dependency | Changed: added python-dotenv. One dependency is worth a frictionless run for the reviewer |
 
 ---
 

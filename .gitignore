@@ -8,7 +8,15 @@
 .idea/
 .vscode/
 
-# Stack-specific entries are added in Story 0.1
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
 
 # Assignment materials (private, not for the public repo)
 harel_task/

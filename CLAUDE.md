@@ -35,7 +35,7 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 | Language / runtime | Python 3.11+ (§1) |
 | Interface | CLI only, core in `review_case(documents) -> result` (§2) |
 | PDF extraction | pdfplumber, text page by page (§4) |
-| LLM | Anthropic Claude via the official `anthropic` SDK; structured output into Pydantic models; model from env var, default `claude-opus-5-6` (§5) |
+| LLM | Anthropic Claude via the official `anthropic` SDK; structured output into Pydantic models; model from env var or `.env` (python-dotenv), default `claude-opus-5-6` (§5) |
 | Schemas | Pydantic |
 | Storage | None. Results are output only (§2) |
 | Testing | pytest; fictional test data; fake LLM client; opt-in live end-to-end test (§8) |
@@ -52,7 +52,7 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 - Only add comments that explain *why*, never *what*.
 - Never leave dead code, commented-out code or debug prints.
 - Logging: standard `logging` in every module. Each stage logs start, each attempt, and stop with its reason, so a failure shows which stage it fell in. Never log document text or patient identifiers.
-- Configuration comes from environment variables. Keep `.env.example` up to date and never commit `.env`.
+- Configuration comes from environment variables; a `.env` file is loaded automatically (python-dotenv), with shell variables taking precedence. Keep `.env.example` up to date and never commit `.env`.
 
 ### Errors and validation
 - Validate all input at the boundary and reject unknown or invalid data with a clear error.
@@ -76,11 +76,17 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 
 ## Commands
 
-_TBD after Story 0.1._
-
 ```bash
-# install
-# run
+# install (once)
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+
+# run (from Story 0.2)
+python -m priorauth <case_dir> [--output <file>]
+
 # test
+pytest
+
 # lint / format
+ruff check && ruff format --check
 ```
