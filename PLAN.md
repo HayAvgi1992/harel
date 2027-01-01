@@ -2,7 +2,7 @@
 
 Phased build plan: must-haves first, then should-haves, then nice-to-haves.
 
-**Stack:** _TBD (see [DECISIONS.md §1](./DECISIONS.md))_
+**Stack:** Python 3.11+ · pdfplumber · Anthropic Claude (official SDK) · Pydantic · pytest · ruff. CLI only, no storage (DECISIONS §1, §2, §4, §5, §8)
 
 **Requirements:** [ASSIGNMENT.md](./ASSIGNMENT.md) · **Design reference:** [DECISIONS.md](./DECISIONS.md)
 
