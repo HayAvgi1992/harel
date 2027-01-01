@@ -12,8 +12,8 @@ _Fill this in during the project. Add entries as they happen, not from memory at
 
 | Date | Story / Decision | What AI did | What I changed or rejected, and why |
 |------|------------------|-------------|--------------------------------------|
-| 2026-12-30 | Planning | Drafted a doc structure (CLAUDE.md and PLAN.md) | Changed: had it rebuilt on my previous project's template, which already has a structure that works for me |
-| 2026-12-30 | Requirements | Summarized the assignment and flagged cross-document inconsistencies in the sample case (age, CPT 31632, missing PET-CT report, CXR mention). Left the patient details out of the expected-values table | Changed: kept the table complete. It's sample data, and the required output includes it anyway |
+| 2026-12-30 | Planning | Drafted a doc structure (CLAUDE.md and PLAN.md) | Changed: had it rebuilt on my previous project's template. I already work this way with coding agents; kept what works |
+| 2026-12-30 | Requirements | Summarized the assignment and flagged cross-document inconsistencies in the sample case (age, CPT 31632, missing PET-CT report, CXR mention). Left the patient details out of the expected-values table | Changed: sample data only, and the required output includes these fields, so the table stays complete |
 | 2026-12-30 | Decisions §1, §3, §5, §9 | Proposed options and trade-offs: Python, code decides instead of the LLM, Claude with one call per document and quote checks, identifiers removed before the LLM | Accepted. For §9 I added the trade-off we accept (privacy over format flexibility) and the rule that we never fall back to sending identifiers to the LLM |
 | 2026-12-30 | Decision §2: interface | Proposed a CLI plus an optional API, and Docker as a should-have | Rejected the API: it isn't a deliverable, and it adds upload handling, size limits and validation. Moved Docker to nice-to-have: there's nothing to orchestrate |
 | 2026-12-30 | Decision §4: unreadable documents | Proposed sending every case with an unreadable document to `MANUAL_REVIEW` | Changed: only if a decision-required field is missing. Otherwise decide normally and report the gap, with every field we could read still filled in |
@@ -23,9 +23,9 @@ _Fill this in during the project. Add entries as they happen, not from memory at
 | 2026-12-31 | Decisions §7, §8 | Proposed the extra output sections, a template `reason`, and fictional test data | Accepted, with "warnings" renamed to "non-critical gaps". Also required the README and the submission email to say that nothing in the required output was changed |
 | 2026-12-31 | Code structure, §10 | Drafted the modules and their boundaries; noticed that no decision covered how a document's type is identified | Accepted, and added logging per stage (start, attempt, stop with reason) so a failure shows where it fell. Clarified that known document types and required tests are two separate lists: PET-CT is known, not required |
 | 2026-12-31 | Stories, Phases 0–2 | Drafted 14 stories with tasks, acceptance criteria and tests | Accepted, after settling the open questions: test PDFs are generated at test time, and age is checked against the requested date of service |
-| 2026-12-31 | Story 0.1 | Wrote `pyproject.toml`, `.env.example`, `settings.py` and its tests; proposed `high` as the default effort | No change |
+| 2026-12-31 | Story 0.1 | Wrote `pyproject.toml`, `.env.example`, `settings.py` and its tests; proposed `high` as the default effort | Approved after asking what model effort means; high is worth it for a medical decision with few calls |
 | 2027-01-01 | Story 0.1 | Proposed no automatic `.env` loading, to avoid an extra dependency | Changed: added python-dotenv. One dependency is worth a frictionless run for the reviewer |
-| 2027-01-01 | Story 0.2 | Wrote the CLI, the `review_case` stub and their tests; proposed exit codes `1` / `2`, logs on stderr, and a stub that returns `MANUAL_REVIEW` so an unfinished build can't approve | No change |
+| 2027-01-01 | Story 0.2 | Wrote the CLI, the `review_case` stub and their tests; proposed exit codes `1` / `2`, logs on stderr, and a stub that returns `MANUAL_REVIEW` so an unfinished build can't approve | Reviewed and approved; stub returning `MANUAL_REVIEW` is the right fail-safe |
 
 ---
 
