@@ -226,24 +226,24 @@ Status: Done · Requirement: D1 · Depends on: DECISIONS §1, §5, §8
 
 ### Story 0.2: CLI and `review_case` stub
 
-Status: Ready · Requirement: D1, D2 · Depends on: Story 0.1, DECISIONS §2
+Status: Done · Requirement: D1, D2 · Depends on: Story 0.1, DECISIONS §2
 
 **As a** reviewer **I want** `python -m priorauth <case_dir> [--output FILE]` to run end-to-end on a stub **so that** the entry point and error handling are settled before any logic exists.
 
 **Tasks**
-- [ ] `priorauth/__main__.py`: parse args; validate the folder exists and has at least one `.pdf`; call `review_case`; print JSON or write `--output`
-- [ ] `priorauth/service.py`: `review_case(documents) -> result` stub returning a fixed placeholder result
-- [ ] Logging setup (standard `logging`), start/stop log lines for the run
-- [ ] Exit codes per the CLI Contract
+- [x] `priorauth/__main__.py`: parse args; validate the folder exists and has at least one `.pdf`; call `review_case`; print JSON or write `--output`
+- [x] `priorauth/service.py`: `review_case(documents) -> result` stub returning a fixed placeholder result
+- [x] Logging setup (standard `logging`), start/stop log lines for the run
+- [x] Exit codes per the CLI Contract
 
 **Acceptance criteria**
-- [ ] Valid folder → stub JSON on stdout, exit `0`
-- [ ] `--output FILE` writes the file instead
-- [ ] Missing folder or no PDFs → one clear message, no stack trace, non-zero exit
+- [x] Valid folder → stub JSON on stdout, exit `0`
+- [x] `--output FILE` writes the file instead
+- [x] Missing folder or no PDFs → one clear message, no stack trace, non-zero exit
 
 **Tests**
-- [ ] Happy path: stub JSON printed for a folder with a PDF
-- [ ] Failure path: missing folder → non-zero exit and a clear message
+- [x] Happy path: stub JSON printed for a folder with a PDF
+- [x] Failure path: missing folder → non-zero exit and a clear message
 
 ---
 
@@ -570,14 +570,14 @@ _More TBD_
 
 ## CLI Contract (Reference)
 
-_Finalized in Story 0.2._
+_Final (Story 0.2)._
 
 | Item | Contract |
 |------|----------|
 | Command | `python -m priorauth <case_dir> [--output <file>]` |
 | Input | A folder with the case's PDF documents |
-| Output | The result JSON (see ASSIGNMENT.md) to stdout, or to `--output` |
-| Exit code | `0` on a completed review (`APPROVE` or `MANUAL_REVIEW`, including LLM failures, which fail safe to `MANUAL_REVIEW`); non-zero only on bad input or an unexpected error |
+| Output | The result JSON (see ASSIGNMENT.md) to stdout, or to `--output`. Logs and errors go to stderr |
+| Exit code | `0` on a completed review (`APPROVE` or `MANUAL_REVIEW`, including LLM failures, which fail safe to `MANUAL_REVIEW`); `2` on bad input (arguments, case folder, output path); `1` on an unexpected error |
 | Config | Anthropic credentials, model name and effort from environment variables (`.env.example`) |
 
 ---

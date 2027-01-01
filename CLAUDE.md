@@ -81,7 +81,7 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-# run (from Story 0.2)
+# run
 python -m priorauth <case_dir> [--output <file>]
 
 # test

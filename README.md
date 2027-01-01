@@ -32,8 +32,19 @@ pip install -e ".[dev]"
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 cp .env.example .env               # optional: API key, model or effort
 
-# The review command arrives with Story 0.2
+python -m priorauth <case_dir>                   # print the result JSON
+python -m priorauth <case_dir> --output out.json # or write it to a file
 ```
+
+`<case_dir>` is a folder with the case's PDF documents. Logs and errors go to stderr, so stdout holds only the JSON.
+
+> **Current state:** the command returns a fixed placeholder (`MANUAL_REVIEW`). The review pipeline isn't wired in yet.
+
+| Exit code | Meaning |
+|-----------|---------|
+| `0` | Review completed (`APPROVE` or `MANUAL_REVIEW`) |
+| `1` | Unexpected error |
+| `2` | Bad input: arguments, case folder or output path |
 
 | Variable | Default | Meaning |
 |----------|---------|---------|

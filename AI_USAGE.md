@@ -25,6 +25,7 @@ _Fill this in during the project. Add entries as they happen, not from memory at
 | 2026-12-31 | Stories, Phases 0–2 | Drafted 14 stories with tasks, acceptance criteria and tests | Accepted, after settling the open questions: test PDFs are generated at test time, and age is checked against the requested date of service |
 | 2026-12-31 | Story 0.1 | Wrote `pyproject.toml`, `.env.example`, `settings.py` and its tests; proposed `high` as the default effort | No change |
 | 2027-01-01 | Story 0.1 | Proposed no automatic `.env` loading, to avoid an extra dependency | Changed: added python-dotenv. One dependency is worth a frictionless run for the reviewer |
+| 2027-01-01 | Story 0.2 | Wrote the CLI, the `review_case` stub and their tests; proposed exit codes `1` / `2`, logs on stderr, and a stub that returns `MANUAL_REVIEW` so an unfinished build can't approve | No change |
 
 ---
 
