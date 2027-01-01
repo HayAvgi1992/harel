@@ -158,7 +158,7 @@ ingestion → identity (read + redact) → extraction (per document, parallel, v
 | **2** | Must-have completion | Failure paths, opt-in live test, committed sample output |
 | **3** | Should-haves | TBD |
 | **4** | Nice-to-haves | Extras that show depth, only if time allows |
-| **5** | Submission polish | README, DECISIONS, AI_USAGE, INTERVIEW_PREP |
+| **5** | Submission polish | README, DECISIONS, AI_USAGE, submission email |
 
 ---
 
@@ -542,9 +542,6 @@ _More TBD_
 
 ### Story 5.3: AI_USAGE.md
 - [ ] Tools used, what helped, what AI got wrong
-
-### Story 5.4: INTERVIEW_PREP.md
-- [ ] Pitch, architecture, likely questions, trade-offs
 
 ### Story 5.5: Clean-clone check
 - [ ] Clone into a fresh directory and follow only the README; it must work

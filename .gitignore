@@ -20,3 +20,6 @@ dist/
 
 # Assignment materials (private, not for the public repo)
 harel_task/
+
+# Personal notes, local only
+INTERVIEW_PREP.md

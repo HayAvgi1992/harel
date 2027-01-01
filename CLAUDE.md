@@ -19,7 +19,6 @@ Home assignment for the **Harel Insurance (הראל ביטוח)** interview proc
 | [DECISIONS.md](./DECISIONS.md) | Architecture decisions and trade-offs |
 | [SESSION_RULES.md](./SESSION_RULES.md) | Rules for every implementation session |
 | [AI_USAGE.md](./AI_USAGE.md) | How AI was used, and what we corrected |
-| [INTERVIEW_PREP.md](./INTERVIEW_PREP.md) | Q&A cheat sheet for the follow-up interview |
 | [README.md](./README.md) | How to run, test and use the project |
 
 Session rules are loaded below and apply to every session:

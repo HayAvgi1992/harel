@@ -122,4 +122,3 @@ _Copied from PLAN.md → Assumptions._
 | DECISIONS.md | Architecture decisions and trade-offs |
 | SESSION_RULES.md | Development rules per session |
 | AI_USAGE.md | AI usage and development process |
-| INTERVIEW_PREP.md | Architecture Q&A / interview cheat sheet |
