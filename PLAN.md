@@ -380,26 +380,27 @@ Status: Done · Requirement: R3 · Depends on: Story 1.4, DECISIONS §5, §10
 
 ### Story 1.6: Cross-document consistency
 
-Status: Ready · Requirement: R6 · Depends on: Story 1.5, DECISIONS §6, §9
+Status: Done · Requirement: R6 · Depends on: Story 1.5, DECISIONS §6, §9
 
 **As a** system **I want** the same fields compared across documents and each difference classified **so that** material inconsistencies and non-critical gaps are explicit.
 
 **Tasks**
-- [ ] `consistency.py`, one rule per row of the §6 table:
+- [x] `consistency.py`, one rule per row of the §6 table:
   - Name, DOB or MRN differs → material
+  - One document states two different patients → material
   - Nodule lobe, size (largest dimension) or Lung-RADS differs → material
-  - Stated age off by 1 from the age computed from DOB, as of the requested date of service → gap `AGE_MISMATCH`; no date of service → age check skipped
+  - Stated age off by 1 from the age computed from DOB, as of the requested date of service → gap `AGE_MISMATCH`; off by more than 1 → material; no date of service → age check skipped
   - CPT 31632 requested with a single target lobe → gap
   - A PET-CT result extracted but no PET-CT document in the case → gap (not detected from the form's checkboxes)
-  - Unreadable document without decision-required fields → gap
-- [ ] Each item: a code and a description, no patient identifiers in the text
+  - Document without facts (unreadable, withheld or failed extraction) → gap; whether a decision-required field is now missing is checked in Story 1.7
+- [x] Each item: a code and a description, no patient identifiers in the text
 
 **Acceptance criteria**
-- [ ] Each rule fires on its fictional trigger and stays silent otherwise
-- [ ] A fictional case shaped like the sample yields exactly the 3 expected gaps
+- [x] Each rule fires on its fictional trigger and stays silent otherwise
+- [x] A fictional case shaped like the sample yields exactly the 3 expected gaps
 
 **Tests**
-- [ ] One test per rule (trigger and no-trigger)
+- [x] One test per rule (trigger and no-trigger)
 
 **Resolved questions**
 - [x] Age reference date: the requested date of service. If it's missing, the age check is skipped.
@@ -443,6 +444,7 @@ Status: Ready · Requirement: R4, R7 · Depends on: Story 1.7, DECISIONS §7
 - [ ] `reason` templates for `APPROVE` (supporting findings, incl. risk score) and `MANUAL_REVIEW` (every failed check and missing field)
 - [ ] `non_critical_gaps`, `checks` (with citations), `extracted_details`
 - [ ] A page with no text in an otherwise readable document → non-critical gap naming the document and page (§4)
+- [ ] A value dropped by quote verification (`dropped_fields`) that the decision doesn't need → non-critical gap naming the document and field, never the value (§5)
 
 **Acceptance criteria**
 - [ ] Required keys and types match ASSIGNMENT.md exactly
@@ -451,6 +453,7 @@ Status: Ready · Requirement: R4, R7 · Depends on: Story 1.7, DECISIONS §7
 **Tests**
 - [ ] Happy path: sample-shaped data → expected required values and key order
 - [ ] Textless page in a readable document → gap naming the document and page
+- [ ] Dropped value the decision doesn't need → gap naming the document and field
 - [ ] Failure path: `MANUAL_REVIEW` reason lists each failure
 
 ---

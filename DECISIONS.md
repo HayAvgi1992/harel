@@ -265,11 +265,14 @@ Code compares only the structured fields extracted from each document; free-text
 | Check | Type | Sample case |
 |---|---|---|
 | Name, DOB or MRN differs between documents | **Material** | All match |
+| One document states two different patients | **Material** | None |
 | Nodule lobe, size (largest dimension) or Lung-RADS differs between documents | **Material** | All agree: RUL, 18 mm, 4B |
 | A stated age is off by 1 from the age computed from the DOB | Non-critical gap | Form and notes say 72; computed age is 73 |
+| A stated age is off by more than 1 (possibly another patient's record) | **Material** | None |
 | CPT 31632 ("each additional lobe") requested, but only one lobe targeted | Non-critical gap | Yes |
 | A referenced report is missing, but its result is quoted elsewhere | Non-critical gap | PET-CT report |
 | A page with no text in an otherwise readable document (§4) | Non-critical gap | None |
+| A value dropped because its quote couldn't be verified (§5), when the decision doesn't need it | Non-critical gap naming the document and field, so the `null` is explained | None |
 | An expected document is missing or unreadable | Material if it holds a decision-required field, otherwise a non-critical gap | None |
 
 **Expected result for the sample case:** `APPROVE` with 3 non-critical gaps.
@@ -372,7 +375,7 @@ Status: **Accepted**
 3. The LLM receives **only clinical text without identifiers**. It doesn't need identity to extract clinical findings. Identity is only needed for the output, and code reads it from the headers.
 4. **Identity cross-check:** matching name, date of birth and MRN across documents is an exact code check. A mismatch is a **material inconsistency** → `MANUAL_REVIEW` (see §6).
 5. **Fail safe:** if identity can't be read (e.g. a different header format), the fields are `null` and the case goes to `MANUAL_REVIEW`. We **never fall back** to sending identifiers to the LLM.
-6. **Withheld text:** a document whose own name or date of birth can't be read can't be redacted reliably, so its text is **not sent to the LLM** at all. The same applies when one document states two different identities (e.g. another patient's page filed in it). It's then treated like an unreadable document (§4). A missing MRN alone doesn't withhold a document, because the request form doesn't state one.
+6. **Withheld text:** a document whose own name or date of birth can't be read can't be redacted reliably, so its text is **not sent to the LLM** at all. The same applies when one document states two different identities (e.g. another patient's page filed in it). It's then treated like an unreadable document (§4), and two different identities are also a material inconsistency (§6). A missing MRN alone doesn't withhold a document, because the request form doesn't state one.
 7. **Redaction is case-wide:** an identifier found in any document is removed from all of them. Report and accession numbers that contain the MRN are replaced whole.
 8. **All phone numbers, email addresses and postal addresses are deleted**, the clinics' included. Code can't tell reliably whose they are, and no extracted field needs them.
 

@@ -164,3 +164,9 @@ def test_logs_contain_no_identifiers(caplog):
 
     assert "not found: mrn" in caplog.text
     assert not re.search("riverstone|jane|556677|1960", caplog.text, re.IGNORECASE)
+
+
+def test_two_patients_in_one_document_are_reported_as_conflicting():
+    text = "Patient: RIVERSTONE, JANE DOB: 04/09/1960\nPatient: OTHER, PERSON DOB: 01/01/1950"
+
+    assert read_identities([_document(text)]) == [Identity(is_conflicting=True)]

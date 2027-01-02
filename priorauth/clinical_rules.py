@@ -22,6 +22,10 @@ class LungRadsRule(StrictModel):
     suspicious_categories: NonEmptyList
 
 
+class ProcedureRule(StrictModel):
+    additional_lobe_cpt_code: str
+
+
 class ReferenceRangeTest(StrictModel):
     name: str
     document_type: str
@@ -49,6 +53,7 @@ RequiredTest = Annotated[ReferenceRangeTest | ReportConclusionTest, Field(discri
 
 class ClinicalRules(StrictModel):
     lung_rads: LungRadsRule
+    procedure: ProcedureRule
     document_types: Annotated[dict[str, str], Field(min_length=1)]
     required_tests: Annotated[list[RequiredTest], Field(min_length=1)]
 

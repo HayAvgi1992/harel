@@ -20,6 +20,8 @@ class Identity:
     date_of_birth: date | None = None
     mrn: str | None = None
     case_number: str | None = None
+    # The document states two different identities, so none of them is given.
+    is_conflicting: bool = False
 
 
 def read_identities(documents: Sequence[Document]) -> list[Identity]:
@@ -87,7 +89,7 @@ def _read_identity(document: Document) -> Identity:
     if any(len(values) > 1 for values in found.values()):
         # E.g. a page of another patient filed in this document: none of it can be trusted.
         logger.warning("A document states conflicting identities")
-        return Identity()
+        return Identity(is_conflicting=True)
     return Identity(**{field: next(iter(values), None) for field, values in found.items()})
 
 

@@ -7,9 +7,13 @@
 source = "ACR Lung-RADS reporting standard"
 suspicious_categories = ["4A", "4B", "4X"]
 
+[procedure]
+# Transbronchial lung biopsy, each additional lobe. Makes sense only with several target lobes.
+additional_lobe_cpt_code = "31632"
+
 # Every type of document we can recognize. A document of any other type goes to manual review.
 # Being listed here doesn't make a document required (see required_tests).
-# The module tagged document by meanning, the code ask for quotes to prove it.
+# The model identifies each document's type by its meaning; code checks the quote that supports it.
 [document_types]
 prior_authorization_request = "Prior authorization request form"
 clinical_notes = "Clinical notes"

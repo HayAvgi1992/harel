@@ -183,3 +183,48 @@ class Extraction:
     FAILED_REASON = "the AI extraction failed after {attempts} attempts: {reason}"
 
     SYSTEM_PROMPT = EXTRACTION_PROMPT
+
+
+class Consistency:
+    """Values of consistency.py."""
+
+    PET_CT_DOCUMENT_TYPE = "pet_ct_report"
+
+    # Which identity field each mismatch code compares.
+    IDENTITY_FIELDS = {
+        "NAME_MISMATCH": "name",
+        "DATE_OF_BIRTH_MISMATCH": "date_of_birth",
+        "MRN_MISMATCH": "mrn",
+    }
+
+    # What the output says about each discrepancy.
+    DESCRIPTIONS = {
+        "CONFLICTING_IDENTITY": "{document} states conflicting patient identities",
+        "NAME_MISMATCH": "the patient's name differs between documents: {documents}",
+        "DATE_OF_BIRTH_MISMATCH": "the date of birth differs between documents: {documents}",
+        "MRN_MISMATCH": "the MRN differs between documents: {documents}",
+        "NODULE_LOBE_MISMATCH": "the nodule's lobe differs between documents: {values}",
+        "NODULE_SIZE_MISMATCH": "the nodule's size in mm differs between documents: {values}",
+        "LUNG_RADS_MISMATCH": "the Lung-RADS category differs between documents: {values}",
+        "AGE_CONFLICT": "the stated age is far from the computed age of {computed}: {values}",
+        "AGE_MISMATCH": "the stated age is one year off the computed age of {computed}: {values}",
+        "ADDITIONAL_LOBE_UNEXPLAINED": (
+            "CPT {cpt_code} (each additional lobe) is requested, but only the {lobe} is targeted"
+        ),
+        "PET_CT_REPORT_MISSING": (
+            "a PET-CT result is quoted in {documents}, but the PET-CT report isn't in the case"
+        ),
+        "DOCUMENT_NOT_REVIEWED": "{document} wasn't reviewed: {reason}",
+    }
+
+    # These send the case to manual review. All the others are non-critical gaps (DECISIONS §6).
+    MATERIAL_CODES = {
+        "CONFLICTING_IDENTITY",
+        "NAME_MISMATCH",
+        "DATE_OF_BIRTH_MISMATCH",
+        "MRN_MISMATCH",
+        "NODULE_LOBE_MISMATCH",
+        "NODULE_SIZE_MISMATCH",
+        "LUNG_RADS_MISMATCH",
+        "AGE_CONFLICT",
+    }
