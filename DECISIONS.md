@@ -362,11 +362,14 @@ Status: **Accepted**
 
 **Decision:** A. **Our code reads the identifiers; the LLM never sees them.**
 
-1. Code extracts **name, date of birth, MRN and case number** from the labeled header lines. It looks for known label variants: `Patient`, `Name`, `DOB`, `Date of Birth`, `MRN`, `Medical Record`, and the case / tracking number.
+1. Code extracts **name, date of birth, MRN and case number** from the labeled header lines. It looks for known label variants: `Patient`, `Beneficiary Name`, `Name`, `DOB`, `Date of Birth`, `MRN`, `Medical Record`, and the case / tracking number.
 2. Before any LLM call, code **replaces every mention of the patient** (including forms like "Mrs. Johnson") with placeholders such as `[PATIENT]`, and **deletes** the Medicare ID, address and phone numbers.
 3. The LLM receives **only clinical text without identifiers**. It doesn't need identity to extract clinical findings. Identity is only needed for the output, and code reads it from the headers.
 4. **Identity cross-check:** matching name, date of birth and MRN across documents is an exact code check. A mismatch is a **material inconsistency** → `MANUAL_REVIEW` (see §6).
 5. **Fail safe:** if identity can't be read (e.g. a different header format), the fields are `null` and the case goes to `MANUAL_REVIEW`. We **never fall back** to sending identifiers to the LLM.
+6. **Withheld text:** a document whose own name or date of birth can't be read can't be redacted reliably, so its text is **not sent to the LLM** at all. The same applies when one document states two different identities (e.g. another patient's page filed in it). It's then treated like an unreadable document (§4). A missing MRN alone doesn't withhold a document, because the request form doesn't state one.
+7. **Redaction is case-wide:** an identifier found in any document is removed from all of them. Report and accession numbers that contain the MRN are replaced whole.
+8. **All phone numbers, email addresses and postal addresses are deleted**, the clinics' included. Code can't tell reliably whose they are, and no extracted field needs them.
 
 **Why**
 - Sending patient data to an external AI provider is only acceptable under a contract that guarantees zero data retention. We can avoid it, so we do.
@@ -381,6 +384,8 @@ Status: **Accepted**
 **Limitations**
 - A document with a different header format won't have its identity extracted automatically.
 - Redaction is based on the identifiers we found. A spelling variant we don't anticipate could slip through. The leak test (below) guards the known forms.
+- A two-letter name such as "No" is redacted only next to another part of the name or a title. Alone it's left in place, because removing an ordinary "No" could reverse a clinical finding.
+- A doctor or an ordinary word that shares the patient's name is redacted too.
 
 **Future improvement:** local named-entity recognition (NER) before any LLM call, to find and redact identifiers in any format without sending them out.
 

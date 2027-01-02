@@ -306,25 +306,25 @@ Status: Done · Requirement: R1 · Depends on: Story 1.1, DECISIONS §4
 
 ### Story 1.3: Identity and redaction
 
-Status: Ready · Requirement: R2 · Depends on: Story 1.2, DECISIONS §9
+Status: Done · Requirement: R2 · Depends on: Story 1.2, DECISIONS §9
 
 **As a** system **I want** patient identity read from document headers and removed from the text **so that** the output has identity and the LLM never sees it.
 
 **Tasks**
-- [ ] `identity.py`: read name, DOB, MRN and case number from labeled headers (label variants: `Patient`, `Name`, `DOB`, `Date of Birth`, `MRN`, `Medical Record`, tracking / case number)
-- [ ] Normalize: name to display form, DOB to `YYYY-MM-DD`
-- [ ] Redact: every form of the name (full, "LAST, FIRST M.", "Mrs. Last"…) → `[PATIENT]`; DOB, MRN and case number → placeholders; delete Medicare ID, address and phone numbers
-- [ ] Per-document identity kept for the cross-document check (Story 1.6)
+- [x] `identity.py`: read name, DOB, MRN and case number from labeled headers (label variants: `Patient`, `Beneficiary Name`, `Name`, `DOB`, `Date of Birth`, `MRN`, `Medical Record`, tracking / case number)
+- [x] Normalize: name to display form, DOB to `YYYY-MM-DD`
+- [x] Redact: every form of the name (full, "LAST, FIRST M.", "Mrs. Last"…) → `[PATIENT]`; DOB, MRN and case number → placeholders; delete Medicare ID, address and phone numbers
+- [x] Per-document identity kept for the cross-document check (Story 1.6)
 
 **Acceptance criteria**
-- [ ] Identity read correctly from fictional documents in the sample's header format
-- [ ] **Leak test:** the redacted text contains none of the identifiers in any of their forms
-- [ ] No labeled header → identity fields `null`; nothing falls back to the LLM
+- [x] Identity read correctly from fictional documents in the sample's header format
+- [x] **Leak test:** the redacted text contains none of the identifiers in any of their forms
+- [x] No labeled header → identity fields `null`; nothing falls back to the LLM, and the document's text is withheld (§9)
 
 **Tests**
-- [ ] Happy path: identity extracted and normalized
-- [ ] Leak test (required, §9)
-- [ ] Failure path: unknown header format → `null` identity
+- [x] Happy path: identity extracted and normalized
+- [x] Leak test (required, §9)
+- [x] Failure path: unknown header format → `null` identity
 
 ---
 
