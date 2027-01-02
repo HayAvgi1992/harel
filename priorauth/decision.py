@@ -21,14 +21,24 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
+class Failure:
+    """One reason the case can't be approved."""
+
+    description: str
+    # The facts whose absence caused it, if that's the reason.
+    missing_fields: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Decision:
     """The status and everything that explains it."""
 
     checks: tuple[Check, ...]
-    # Every reason the case can't be approved.
-    failures: tuple[str, ...]
+    failures: tuple[Failure, ...]
     # None when the coagulation results are missing or can't be judged.
     coagulation_status: str | None
+    # The stated reason for choosing the procedure. One that refers to the location comes first.
+    procedure_rationale: Cited[str] | None
 
     @property
     def status(self) -> Status:
@@ -51,7 +61,7 @@ class _Fact:
 class _Outcome:
     """What one rule found: why it failed, if it did, and the facts it looked at."""
 
-    failures: Sequence[str]
+    failures: Sequence[Failure]
     evidence: Sequence[_Fact]
 
 
@@ -79,7 +89,7 @@ def decide(
     other_failures = [
         *_missing_identity(extracted, identities),
         *_unknown_document_types(extracted),
-        *(item.description for item in discrepancies if item.is_material),
+        *(Failure(item.description) for item in discrepancies if item.is_material),
     ]
     decision = Decision(
         checks=tuple(_to_check(check_id, outcome) for check_id, outcome in outcomes.items()),
@@ -88,6 +98,7 @@ def decide(
             *other_failures,
         ),
         coagulation_status=_coagulation_status(extracted, rules),
+        procedure_rationale=next((fact.cited for fact in _rationales(extracted, rules)), None),
     )
     # The failures themselves quote clinical values, so only their number is logged.
     logger.info(
@@ -122,12 +133,14 @@ def _check_suspicious_nodule(
     suspicious = rules.lung_rads.suspicious_categories
     failures = []
     if not nodules:
-        failures.append(_missing(extracted, "nodule_lobe"))
+        failures.append(_missing(extracted, "nodule_lobe", "nodule_dimensions_mm"))
     if not categories:
         failures.append(_missing(extracted, "lung_rads"))
     failures += [
-        config.Decision.NOT_SUSPICIOUS.format(
-            category=fact.value, document=fact.document, suspicious=", ".join(suspicious)
+        Failure(
+            config.Decision.NOT_SUSPICIOUS.format(
+                category=fact.value, document=fact.document, suspicious=", ".join(suspicious)
+            )
         )
         for fact in categories
         if fact.value.upper() not in suspicious
@@ -141,7 +154,7 @@ def _check_sampling_recommended(extracted: Sequence[ExtractedDocument]) -> _Outc
         return _Outcome([_missing(extracted, "tissue_sampling_recommended")], [])
     # One document advising against it is enough doubt for a human to look.
     failures = [
-        config.Decision.SAMPLING_NOT_RECOMMENDED.format(document=fact.document)
+        Failure(config.Decision.SAMPLING_NOT_RECOMMENDED.format(document=fact.document))
         for fact in recommendations
         if not fact.value
     ]
@@ -158,38 +171,55 @@ def _check_procedure(extracted: Sequence[ExtractedDocument], rules: ClinicalRule
     unexpected_codes = [
         fact for fact in cpt_codes if fact.value not in rules.procedure.expected_cpt_codes
     ]
-    rationales = _facts(extracted, "procedure_rationale")
-    location = re.compile(
-        rf"\b(?:{'|'.join(map(re.escape, rules.procedure.location_terms))})\b", re.IGNORECASE
-    )
-    located = [fact for fact in rationales if location.search(fact.cited.quote)]
+    rationales = _rationales(extracted, rules)
+    located = [fact for fact in rationales if _refers_to_location(fact, rules)]
 
     failures = []
     if not procedures:
-        failures.append(_missing(extracted, "procedure", source))
+        failures.append(_missing(extracted, "procedure", source=source))
     if not cpt_codes:
-        failures.append(_missing(extracted, "cpt_codes", source))
+        failures.append(_missing(extracted, "cpt_codes", source=source))
     elif not biopsy_codes:
         failures.append(
-            config.Decision.BIOPSY_NOT_REQUESTED.format(cpt_code=rules.procedure.biopsy_cpt_code)
+            Failure(
+                config.Decision.BIOPSY_NOT_REQUESTED.format(
+                    cpt_code=rules.procedure.biopsy_cpt_code
+                )
+            )
         )
     failures += [
-        config.Decision.UNEXPECTED_CPT_CODE.format(cpt_code=fact.value) for fact in unexpected_codes
+        Failure(config.Decision.UNEXPECTED_CPT_CODE.format(cpt_code=fact.value))
+        for fact in unexpected_codes
     ]
     if cpt_codes:
         # The dropped code could be an unexpected one. With no codes left, it's already reported.
         failures += [
-            config.Decision.UNVERIFIED_CPT_CODE.format(document=document.name)
+            Failure(
+                config.Decision.UNVERIFIED_CPT_CODE.format(document=document.name), ("cpt_codes",)
+            )
             for document in request
             if "cpt_codes" in document.dropped_fields
         ]
     if not rationales:
         failures.append(_missing(extracted, "procedure_rationale"))
     elif not located:
-        failures.append(config.Decision.LOCATION_NOT_IN_RATIONALE)
+        failures.append(Failure(config.Decision.LOCATION_NOT_IN_RATIONALE))
     return _Outcome(
         failures, procedures + biopsy_codes + unexpected_codes + (located or rationales)
     )
+
+
+def _rationales(extracted: Sequence[ExtractedDocument], rules: ClinicalRules) -> list[_Fact]:
+    """The stated reasons for choosing the procedure, those that refer to the location first."""
+    return sorted(
+        _facts(extracted, "procedure_rationale"),
+        key=lambda fact: not _refers_to_location(fact, rules),
+    )
+
+
+def _refers_to_location(rationale: _Fact, rules: ClinicalRules) -> bool:
+    terms = "|".join(map(re.escape, rules.procedure.location_terms))
+    return bool(re.search(rf"\b(?:{terms})\b", rationale.cited.quote, re.IGNORECASE))
 
 
 def _check_test(
@@ -216,20 +246,28 @@ def _check_reference_ranges(
         results = _lab_results(reports, lab_test)
         evidence += results
         if not results:
-            failures.append(_missing(extracted, "lab_results", source, label=f"{lab_test} result"))
+            failures.append(
+                _missing(extracted, "lab_results", source=source, label=f"{lab_test} result")
+            )
         for fact in results:
             is_normal = _is_within_range(fact.value)
             if is_normal is None:
                 failures.append(
-                    config.Decision.RANGE_UNREADABLE.format(test=lab_test, document=fact.document)
+                    Failure(
+                        config.Decision.RANGE_UNREADABLE.format(
+                            test=lab_test, document=fact.document
+                        )
+                    )
                 )
             elif not is_normal:
                 failures.append(
-                    config.Decision.OUT_OF_RANGE.format(
-                        test=lab_test,
-                        value=fact.value.value,
-                        document=fact.document,
-                        range=fact.value.reference_range,
+                    Failure(
+                        config.Decision.OUT_OF_RANGE.format(
+                            test=lab_test,
+                            value=fact.value.value,
+                            document=fact.document,
+                            range=fact.value.reference_range,
+                        )
                     )
                 )
     return _Outcome(failures, evidence)
@@ -241,18 +279,18 @@ def _check_report_conclusion(
     reports = _of_type(extracted, test.document_type)
     conclusions = _facts(reports, "can_tolerate_procedure")
     failures = [
-        config.Decision.CANNOT_TOLERATE.format(document=fact.document)
+        Failure(config.Decision.CANNOT_TOLERATE.format(document=fact.document))
         for fact in conclusions
         if not fact.value
     ]
     if not conclusions:
-        failures.append(_missing(extracted, "can_tolerate_procedure", source))
+        failures.append(_missing(extracted, "can_tolerate_procedure", source=source))
     evidence = conclusions
     for field in test.required_facts:
         facts = _facts(reports, field)
         evidence += facts
         if not facts:
-            failures.append(_missing(extracted, field, source))
+            failures.append(_missing(extracted, field, source=source))
     return _Outcome(failures, evidence)
 
 
@@ -297,7 +335,7 @@ def _is_within_range(result: LabResult) -> bool | None:
 
 def _missing_identity(
     extracted: Sequence[ExtractedDocument], identities: Sequence[Identity]
-) -> list[str]:
+) -> list[Failure]:
     return [
         _with_lost_sources(config.Decision.MISSING.format(label=label), extracted)
         for field, label in config.Decision.REQUIRED_IDENTITY.items()
@@ -305,9 +343,11 @@ def _missing_identity(
     ]
 
 
-def _unknown_document_types(extracted: Sequence[ExtractedDocument]) -> list[str]:
+def _unknown_document_types(extracted: Sequence[ExtractedDocument]) -> list[Failure]:
     return [
-        config.Decision.UNKNOWN_DOCUMENT_TYPE.format(document=document.name)
+        Failure(
+            config.Decision.UNKNOWN_DOCUMENT_TYPE.format(document=document.name), ("document_type",)
+        )
         for document in extracted
         if document.facts is not None and document.facts.document_type is None
     ]
@@ -315,30 +355,35 @@ def _unknown_document_types(extracted: Sequence[ExtractedDocument]) -> list[str]
 
 def _missing(
     documents: Sequence[ExtractedDocument],
-    field: str,
+    *fields: str,
     source: str | None = None,
     label: str | None = None,
-) -> str:
-    label = label or config.Decision.FACT_LABELS.get(field, field)
+) -> Failure:
+    """A failure for facts that no document states, called by the first field's label."""
+    label = label or config.Decision.FACT_LABELS.get(fields[0], fields[0])
     if source is None:
-        failure = config.Decision.MISSING.format(label=label)
+        description = config.Decision.MISSING.format(label=label)
     else:
-        failure = config.Decision.MISSING_FROM.format(label=label, source=source)
-    return _with_lost_sources(failure, documents, field)
+        description = config.Decision.MISSING_FROM.format(label=label, source=source)
+    return _with_lost_sources(description, documents, fields)
 
 
 def _with_lost_sources(
-    failure: str, documents: Sequence[ExtractedDocument], field: str | None = None
-) -> str:
-    """Name the documents where the missing fact could have been (DECISIONS §4)."""
-    unverified = [document.name for document in documents if field in document.dropped_fields]
+    description: str, documents: Sequence[ExtractedDocument], fields: tuple[str, ...] = ()
+) -> Failure:
+    """Name the documents where the missing facts could have been (DECISIONS §4)."""
+    unverified = [
+        document.name for document in documents if set(fields) & set(document.dropped_fields)
+    ]
     not_reviewed = [document.name for document in documents if document.facts is None]
     notes = []
     if unverified:
         notes.append(config.Decision.UNVERIFIED_IN.format(documents=", ".join(unverified)))
     if not_reviewed:
         notes.append(config.Decision.NOT_REVIEWED.format(documents=", ".join(not_reviewed)))
-    return f"{failure} ({'; '.join(notes)})" if notes else failure
+    if notes:
+        description = f"{description} ({'; '.join(notes)})"
+    return Failure(description, fields)
 
 
 def _of_type(extracted: Sequence[ExtractedDocument], document_type: str) -> list[ExtractedDocument]:

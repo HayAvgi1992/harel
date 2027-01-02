@@ -73,11 +73,15 @@ def _failed_checks(decision):
     return [check.id for check in decision.checks if not check.passed]
 
 
+def _reasons(decision):
+    return tuple(failure.description for failure in decision.failures)
+
+
 def test_complete_case_is_approved_without_a_pet_ct_report():
     decision = _decide(_case())
 
     assert decision.status == Status.APPROVE
-    assert decision.failures == ()
+    assert _reasons(decision) == ()
     assert [check.id for check in decision.checks] == ["C1", "C2", "C3", "C4"]
     assert _failed_checks(decision) == []
     assert decision.coagulation_status == "Normal"
@@ -157,7 +161,7 @@ def test_each_failed_criterion_goes_to_manual_review_with_its_reason(changes, ch
 
     assert decision.status == Status.MANUAL_REVIEW
     assert _failed_checks(decision) == [check]
-    [failure] = decision.failures
+    [failure] = _reasons(decision)
     assert reason in failure
 
 
@@ -175,7 +179,7 @@ def test_missing_test_document_goes_to_manual_review(position, reason):
     decision = _decide(case)
 
     assert decision.status == Status.MANUAL_REVIEW
-    assert decision.failures == (reason,)
+    assert _reasons(decision) == (reason,)
 
 
 def test_codes_mentioned_only_outside_the_request_form_are_not_requested():
@@ -193,7 +197,7 @@ def test_unverified_cpt_code_on_the_form_blocks_approval():
     decision = _decide(case)
 
     assert _failed_checks(decision) == ["C3"]
-    assert decision.failures == ("a CPT code requested in form.pdf couldn't be verified",)
+    assert _reasons(decision) == ("a CPT code requested in form.pdf couldn't be verified",)
 
 
 def test_missing_fact_names_the_unreadable_document_and_the_unverified_value():
@@ -201,7 +205,7 @@ def test_missing_fact_names_the_unreadable_document_and_the_unverified_value():
     case[2] = replace(case[2], dropped_fields=("lung_rads",))
     case.append(ExtractedDocument("scan.pdf", missing_reason="the file has no text layer"))
 
-    [failure] = _decide(case).failures
+    [failure] = _reasons(_decide(case))
 
     assert "an unverified value was dropped in ct.pdf" in failure
     assert "not reviewed: scan.pdf" in failure
@@ -223,7 +227,7 @@ def test_identity_must_be_stated_by_at_least_one_document(field, label):
 
     decision = _decide(_case(), identities=[unstated] * 5)
 
-    assert decision.failures == (f"the patient's {label} is missing",)
+    assert _reasons(decision) == (f"the patient's {label} is missing",)
     assert _decide(_case(), identities=[unstated] * 4 + [PATIENT]).status == Status.APPROVE
 
 
@@ -231,7 +235,7 @@ def test_document_of_unknown_type_goes_to_manual_review():
     decision = _decide(_case(notes={"document_type": None}))
 
     assert decision.status == Status.MANUAL_REVIEW
-    assert decision.failures == ("the type of notes.pdf couldn't be identified",)
+    assert _reasons(decision) == ("the type of notes.pdf couldn't be identified",)
 
 
 def test_only_a_material_discrepancy_blocks_approval():
@@ -241,7 +245,7 @@ def test_only_a_material_discrepancy_blocks_approval():
     assert _decide(_case(), discrepancies=[gap]).status == Status.APPROVE
     decision = _decide(_case(), discrepancies=[gap, material])
     assert decision.status == Status.MANUAL_REVIEW
-    assert decision.failures == ("the lobe differs",)
+    assert _reasons(decision) == ("the lobe differs",)
 
 
 def test_empty_case_is_never_approved():

@@ -302,3 +302,88 @@ class Decision:
         ">=": operator.ge,
         "≥": operator.ge,
     }
+
+
+class Report:
+    """Values of report.py."""
+
+    # The document that is the authority on a fact. Another document's value is used only when
+    # this one doesn't state it.
+    SOURCES = {
+        "requesting_physician": "prior_authorization_request",
+        "facility": "prior_authorization_request",
+        "diagnoses": "prior_authorization_request",
+        "requested_date": "prior_authorization_request",
+        "nodule_lobe": "ct_report",
+        "nodule_dimensions_mm": "ct_report",
+        "nodule_characteristics": "ct_report",
+        "lung_rads": "ct_report",
+        "pet_ct_findings": "pet_ct_report",
+        "suv_max": "pet_ct_report",
+        "fev1_percent": "pulmonary_function_test",
+        "dlco_percent": "pulmonary_function_test",
+    }
+    # These count only from the request form, as in the decision (DECISIONS §6).
+    REQUEST_ONLY_FIELDS = ("procedure", "cpt_codes")
+
+    # Facts the decision doesn't need. A missing one is a non-critical gap (DECISIONS §6).
+    # Either the nodule's lobe or its size is needed, so one of them can be missing.
+    OPTIONAL_FIELDS = (
+        "nodule_lobe",
+        "nodule_dimensions_mm",
+        "requesting_physician",
+        "facility",
+        "diagnoses",
+        "requested_date",
+        "pet_ct_findings",
+        "suv_max",
+        "malignancy_risks",
+        "dlco_percent",
+    )
+
+    # What the output calls each fact in a non-critical gap.
+    FACT_LABELS = {
+        "document_type": "document type",
+        "requesting_physician": "requesting physician",
+        "facility": "facility",
+        "procedure": "procedure",
+        "cpt_codes": "CPT code",
+        "diagnoses": "diagnosis",
+        "requested_date": "requested date",
+        "stated_age": "stated age",
+        "nodule_lobe": "nodule lobe",
+        "nodule_dimensions_mm": "nodule size",
+        "nodule_characteristics": "nodule characteristic",
+        "lung_rads": "Lung-RADS category",
+        "pet_ct_findings": "PET-CT result",
+        "suv_max": "SUVmax",
+        "malignancy_risks": "malignancy risk score",
+        "fev1_percent": "FEV1",
+        "dlco_percent": "DLCO",
+        "can_tolerate_procedure": "conclusion on tolerating the procedure",
+        "lab_results": "lab result",
+        "tissue_sampling_recommended": "recommendation for tissue sampling",
+        "procedure_rationale": "reason for choosing the procedure",
+    }
+
+    GAP_DESCRIPTIONS = {
+        "CASE_NUMBER_UNKNOWN": "the case number is missing or differs between documents",
+        "FACT_MISSING": "no document states the {label}",
+        "UNVERIFIED_VALUE_DROPPED": (
+            "a value of the {label} in {document} was dropped, because its quote couldn't be "
+            "verified"
+        ),
+        "PAGE_WITHOUT_TEXT": "page {page} of {document} has no text and wasn't reviewed",
+    }
+
+    SUSPICIOUS = "suspicious"
+    NODULE = "pulmonary nodule"
+
+    APPROVE_REASON = (
+        "{finding} ({nodule_details}), with a documented recommendation for tissue sampling. "
+        "The documented reason for choosing the requested procedure ({procedure}) refers to the "
+        'lesion\'s location: "{rationale}".{risks} Pre-procedure tests show no clear '
+        "contraindication ({tests})."
+    )
+    RISKS = " Malignancy risk: {risks}."
+    MANUAL_REVIEW_REASON = "Manual review is needed: {failures}."

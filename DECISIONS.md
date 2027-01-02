@@ -261,7 +261,7 @@ Missing → `MANUAL_REVIEW` (per §4):
 - the procedure-choice reason referencing the lesion location
 - every expected test in the C4 mapping
 
-Not decision-required (missing → non-critical gap only): DLCO, SUVmax, PET-CT result, malignancy risk score, facility, physician, diagnoses, requested date.
+Not decision-required (missing → non-critical gap only): case number, nodule lobe or size (C1 needs one of them), DLCO, SUVmax, PET-CT result, malignancy risk score, facility, physician, diagnoses, requested date.
 
 ### Material inconsistency vs non-critical gap
 
@@ -310,7 +310,10 @@ Status: **Accepted**
 3. **Missing values are `null`** (§4).
 4. **`reason` is built by a template in code** from the checks and extracted values. For `APPROVE` it summarizes the supporting findings (including the risk score); for `MANUAL_REVIEW` it lists every failed check and missing field.
 5. **`clinical_summary.finding` is built by code** from the Lung-RADS result and the nodule location (e.g. "Suspicious right upper lobe pulmonary nodule").
-6. **The sample case's output is committed** under `output/` (deliverable D3).
+6. **When several documents state the same fact, the output shows the value from the document that is the authority on it** (e.g. the CT report for the nodule, the lung-function report for FEV1), and another document's value only if that one doesn't state it. The mapping is in `config.Report`. Procedure and CPT codes come only from the request form (§6).
+7. **Patient fields that differ between documents are `null`.** We never pick one of two patients; the reason names the documents.
+8. **The `reason` quotes the procedure rationale word for word** from the verified quote, not in the LLM's wording.
+9. **The sample case's output is committed** under `output/` (deliverable D3).
 
 **Why**
 - Anything that reads only the required keys keeps working.

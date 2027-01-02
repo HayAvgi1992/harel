@@ -436,27 +436,29 @@ Status: Done · Requirement: R5, R6 · Depends on: Story 1.6, DECISIONS §3, §6
 
 ### Story 1.8: Report
 
-Status: Ready · Requirement: R4, R7 · Depends on: Story 1.7, DECISIONS §7
+Status: Done · Requirement: R4, R7 · Depends on: Story 1.7, DECISIONS §7
 
 **As a** reviewer **I want** the output JSON assembled exactly to the contract **so that** required keys are untouched and the extra sections explain the decision.
 
 **Tasks**
-- [ ] `report.py`: fill the required keys from identity, facts and derived values
-- [ ] `finding` template from Lung-RADS + location
-- [ ] `reason` templates for `APPROVE` (supporting findings, incl. risk score) and `MANUAL_REVIEW` (every failed check and missing field)
-- [ ] `non_critical_gaps`, `checks` (with citations), `extracted_details`
-- [ ] A page with no text in an otherwise readable document → non-critical gap naming the document and page (§4)
-- [ ] A value dropped by quote verification (`dropped_fields`) that the decision doesn't need → non-critical gap naming the document and field, never the value (§5)
+- [x] `report.py`: fill the required keys from identity, facts and derived values
+- [x] One value chosen per field when several documents state it (§7)
+- [x] `finding` template from Lung-RADS + location
+- [x] `reason` templates for `APPROVE` (supporting findings, incl. risk score) and `MANUAL_REVIEW` (every failed check and missing field)
+- [x] `non_critical_gaps`, `checks` (with citations), `extracted_details`
+- [x] A page with no text in an otherwise readable document → non-critical gap naming the document and page (§4)
+- [x] A value dropped by quote verification (`dropped_fields`) that the decision doesn't need → non-critical gap naming the document and field, never the value (§5)
+- [x] A missing fact the decision doesn't need, or an unknown case number → non-critical gap (§6)
 
 **Acceptance criteria**
-- [ ] Required keys and types match ASSIGNMENT.md exactly
-- [ ] The `reason` can never contradict the status
+- [x] Required keys and types match ASSIGNMENT.md exactly
+- [x] The `reason` can never contradict the status
 
 **Tests**
-- [ ] Happy path: sample-shaped data → expected required values and key order
-- [ ] Textless page in a readable document → gap naming the document and page
-- [ ] Dropped value the decision doesn't need → gap naming the document and field
-- [ ] Failure path: `MANUAL_REVIEW` reason lists each failure
+- [x] Happy path: sample-shaped data → expected required values and key order
+- [x] Textless page in a readable document → gap naming the document and page
+- [x] Dropped value the decision doesn't need → gap naming the document and field
+- [x] Failure path: `MANUAL_REVIEW` reason lists each failure
 
 ---
 

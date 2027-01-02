@@ -97,6 +97,7 @@ _Copied from PLAN.md → Assumptions._
 - Name redaction covers the identifier forms we find. Unexpected spelling variants could slip through.
 - De-identified clinical text is sent to an external LLM provider (Anthropic). **Zero data retention isn't supported:** the default model requires 30-day retention on the provider side, and the alternative we tested, `claude-opus-5-5`, rejects our schema as too large. Privacy rests on removing patient identifiers before anything is sent.
 - A correct value can be discarded if the model paraphrases instead of quoting, or gives a number in other units than its quote (it then counts as missing and the case goes to manual review).
+- Only the patient's identity and age and the nodule's lobe, size and Lung-RADS category are compared across documents. If two documents give a different SUVmax, FEV1 or DLCO, the output shows the value from the document that is the authority on it and doesn't mention the difference.
 - _More TBD_
 
 ---
