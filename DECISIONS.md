@@ -224,11 +224,15 @@ Status: **Accepted**
 
 **C2. Medical recommendation for tissue sampling**
 - Rule: the extracted "tissue sampling recommended" fact is present, with a verified quote.
+- If any document advises against tissue sampling → `MANUAL_REVIEW`, even if another recommends it.
 
 **C3. Procedure matches the findings and the patient**
 - The request has **no lobe field**, so we don't compare lobe to lobe.
 - Rule: a **lung biopsy CPT code** is requested (31629) **and** there's a **documented reason for choosing the procedure that refers to the lesion's location**, with a verified quote.
 - The LLM only extracts the reason and its quote. It doesn't judge whether the reason is plausible.
+- **"Refers to the location" is checked by code:** the quote must contain a location word from a list in config (e.g. "peripheral", "lobe", "RUL"). It proves the location is mentioned, not that the reasoning is right; the quote is shown for human review.
+- The procedure and CPT codes count only from the **request form**. Notes can mention codes that aren't being requested.
+- **Every requested CPT code must be on the expected list in config** (31629, 31632, 77012). Any other code, or a code on the form that couldn't be verified → `MANUAL_REVIEW`, so an unrelated service is never approved along with the biopsy.
 - If the link is unclear or the quote is missing → `MANUAL_REVIEW`.
 
 **C4. No clear contraindication in the pre-procedure tests**
@@ -240,6 +244,7 @@ Status: **Accepted**
 | Lung function (FEV1) | Pulmonary function test report | The **report's own conclusion** says the patient can tolerate the procedure, as a verified quote |
 
 - Rule: every expected test is **present and OK**.
+- A reference range that's missing or can't be read → `MANUAL_REVIEW`. `coagulation_status` is `"Normal"` when every value is in range, `"Abnormal"` when any is outside, otherwise `null`.
 - **No fixed clinical cut-offs** (e.g. no "FEV1 ≥ 40%"). We rely on each report's own reference ranges and conclusion.
 - A missing test, a missing FEV1 value or a missing conclusion → `MANUAL_REVIEW`, naming the missing test. Never a denial.
 - The mapping must be easy to extend with more tests later, by adding a config entry rather than code.

@@ -23,6 +23,7 @@ def test_packaged_rules_load():
 
     assert rules.lung_rads.suspicious_categories == ["4A", "4B", "4X"]
     assert "ACR" in rules.lung_rads.source
+    assert rules.procedure.biopsy_cpt_code == "31629"
     assert len(rules.document_types) == 6
     assert [test.name for test in rules.required_tests] == ["coagulation", "lung function"]
 
@@ -60,6 +61,7 @@ def test_a_lab_test_can_be_added_in_config_alone(edited_rules):
         ('["fev1_percent"]', '["fev1"]', "unknown facts: fev1"),
         ('["4A", "4B", "4X"]', "[]", "lung_rads.suspicious_categories"),
         ('["PT", "INR", "PTT"]', "[]", "lab_tests"),
+        ('["31629", "31632", "77012"]', '["31632"]', "31629 is missing from expected_cpt_codes"),
         ("[lung_rads]", "[lung_rads", "cannot read clinical rules"),
     ],
 )

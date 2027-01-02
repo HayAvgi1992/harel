@@ -131,14 +131,14 @@ ingestion → identity (read + redact) → extraction (per document, parallel, v
 | `service` | Run the pipeline steps in order and pass results between them | Make decisions, call pdfplumber or the LLM directly |
 | `config` | Every fixed value of the app, in one class per module | Contain logic; hold clinical rules or secrets |
 | `settings` | Read env vars (model, effort) with defaults | Hold clinical rules |
-| `clinical_rules.toml` | The Lung-RADS suspicious set with its ACR source; the expected-tests mapping (test → source document → what "OK" means); the fixed list of document types | Hold code or secrets |
+| `clinical_rules.toml` | The Lung-RADS suspicious set with its ACR source; the biopsy CPT codes and lesion-location terms; the expected-tests mapping (test → source document → what "OK" means); the fixed list of document types | Hold code or secrets |
 | `clinical_rules` | Load the TOML and reject an invalid config with a clear message | Apply the rules; hold rule values |
 | `schemas` | Pydantic models: per-document extracted facts (each value with quote, document, page; all nullable); the output contract | Contain logic beyond validation |
 | `ingestion` | Read PDFs with pdfplumber, page by page; mark unreadable documents | Call the LLM; interpret content |
 | `identity` | Read name, DOB, MRN and case number from labeled headers; replace patient mentions with placeholders; delete Medicare ID, address, phones | Ever pass identifiers to the LLM; guess identity from free text |
 | `extraction` | Build the prompt, call Claude once per document in parallel, classify the document type against the config list (with a verified title quote), validate against the schema, retry once, discard values whose quote isn't in the sent text | Judge clinical plausibility; see unredacted text; merge documents into one call |
 | `consistency` | Compare structured fields across documents; classify each difference as material or a non-critical gap | Decide the status |
-| `decision` | Derive values (`coagulation_status`, age); evaluate C1–C4 from the config; check decision-required fields; set `APPROVE` / `MANUAL_REVIEW` | Call the LLM; hard-code clinical thresholds |
+| `decision` | Derive `coagulation_status`; evaluate C1–C4 from the config; check decision-required fields; set `APPROVE` / `MANUAL_REVIEW` | Call the LLM; hard-code clinical thresholds |
 | `report` | Assemble required keys exactly as specified, then `non_critical_gaps`, `checks`, `extracted_details`; fill the `reason` and `finding` templates | Change the status; call the LLM |
 
 **Why TOML for the clinical rules:** Python reads it with the standard library (`tomllib`), so no extra dependency, and it keeps rules as data, separate from code. Adding a test of an existing kind (e.g. another lab panel judged by reference ranges) is a config change. A new *kind* of check needs code.
@@ -410,25 +410,27 @@ Status: Done · Requirement: R6 · Depends on: Story 1.5, DECISIONS §6, §9
 
 ### Story 1.7: Decision
 
-Status: Ready · Requirement: R5, R6 · Depends on: Story 1.6, DECISIONS §3, §6
+Status: Done · Requirement: R5, R6 · Depends on: Story 1.6, DECISIONS §3, §6
 
 **As a** system **I want** the status computed by code rules from verified data and config **so that** the decision is deterministic and explainable.
 
 **Tasks**
-- [ ] `decision.py`: derived values (`coagulation_status` from values vs the lab's reference ranges; age)
-- [ ] Add the lung biopsy CPT code (31629) to `clinical_rules.toml` and its loader, not hardcoded
-- [ ] C1–C4 per §6, reading the Lung-RADS set, the biopsy CPT code and the required-tests mapping from config
-- [ ] Decision-required fields check (missing → `MANUAL_REVIEW` naming the field and document)
-- [ ] Final status: `APPROVE` only if C1–C4 pass, nothing decision-required is missing and no material inconsistency
-- [ ] Each check's result kept with its citations, for the `checks` section
+- [x] `decision.py`: derived values (`coagulation_status` from values vs the lab's reference ranges; the age is computed in Story 1.6)
+- [x] Add the lung biopsy CPT code (31629) to `clinical_rules.toml` and its loader, not hardcoded
+- [x] Any requested CPT code outside the expected list in config → `MANUAL_REVIEW`
+- [x] C1–C4 per §6, reading the Lung-RADS set, the biopsy CPT code and the required-tests mapping from config
+- [x] Decision-required fields check (missing → `MANUAL_REVIEW` naming the field, and any document that wasn't reviewed or lost an unverified value)
+- [x] Document of unknown type → `MANUAL_REVIEW` (§10)
+- [x] Final status: `APPROVE` only if C1–C4 pass, nothing decision-required is missing and no material inconsistency
+- [x] Each check's result kept with its citations, for the `checks` section
 
 **Acceptance criteria**
-- [ ] Sample-shaped fictional facts → `APPROVE`, **without any PET-CT document**
-- [ ] Each failing criterion, each missing required test and each material inconsistency → `MANUAL_REVIEW` with its named reason
+- [x] Sample-shaped fictional facts → `APPROVE`, **without any PET-CT document**
+- [x] Each failing criterion, each missing required test and each material inconsistency → `MANUAL_REVIEW` with its named reason
 
 **Tests**
-- [ ] Happy path: `APPROVE`
-- [ ] Failure paths: one per criterion; missing coagulation; missing lung-function conclusion; Lung-RADS 3
+- [x] Happy path: `APPROVE`
+- [x] Failure paths: one per criterion; missing coagulation; missing lung-function conclusion; Lung-RADS 3
 
 ---
 

@@ -8,8 +8,19 @@ source = "ACR Lung-RADS reporting standard"
 suspicious_categories = ["4A", "4B", "4X"]
 
 [procedure]
+# Bronchoscopy with transbronchial lung biopsy. The request must include it.
+biopsy_cpt_code = "31629"
 # Transbronchial lung biopsy, each additional lobe. Makes sense only with several target lobes.
 additional_lobe_cpt_code = "31632"
+# Every code that may appear on a lung biopsy request. Any other code goes to manual review, so
+# an unrelated service is never approved along with the biopsy. 77012 is CT guidance.
+expected_cpt_codes = ["31629", "31632", "77012"]
+# The reason for choosing the procedure must refer to the lesion's location: its quote has to
+# contain at least one of these, as a whole word.
+location_terms = [
+    "location", "located", "peripheral", "central", "lobe", "segment",
+    "RUL", "RML", "RLL", "LUL", "LLL",
+]
 
 # Every type of document we can recognize. A document of any other type goes to manual review.
 # Being listed here doesn't make a document required (see required_tests).

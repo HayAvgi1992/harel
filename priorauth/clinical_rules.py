@@ -23,7 +23,17 @@ class LungRadsRule(StrictModel):
 
 
 class ProcedureRule(StrictModel):
+    biopsy_cpt_code: str
     additional_lobe_cpt_code: str
+    expected_cpt_codes: NonEmptyList
+    location_terms: NonEmptyList
+
+    @model_validator(mode="after")
+    def _own_codes_are_expected(self) -> "ProcedureRule":
+        for code in (self.biopsy_cpt_code, self.additional_lobe_cpt_code):
+            if code not in self.expected_cpt_codes:
+                raise ValueError(f"CPT code {code} is missing from expected_cpt_codes")
+        return self
 
 
 class ReferenceRangeTest(StrictModel):

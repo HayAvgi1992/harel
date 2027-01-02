@@ -9,6 +9,7 @@ Two kinds of values are elsewhere on purpose:
   defaults are here.
 """
 
+import operator
 import re
 from pathlib import Path
 
@@ -227,4 +228,77 @@ class Consistency:
         "NODULE_SIZE_MISMATCH",
         "LUNG_RADS_MISMATCH",
         "AGE_CONFLICT",
+    }
+
+
+class Decision:
+    """Values of decision.py."""
+
+    REQUEST_DOCUMENT_TYPE = "prior_authorization_request"
+    # The required test, by its name in clinical_rules.toml, that gives the coagulation status.
+    COAGULATION_TEST = "coagulation"
+    COAGULATION_NORMAL = "Normal"
+    COAGULATION_ABNORMAL = "Abnormal"
+
+    # What each approval criterion requires.
+    CHECKS = {
+        "C1": "A suspicious nodule requires workup",
+        "C2": "Tissue sampling is medically recommended",
+        "C3": "The requested procedure matches the findings and the patient",
+        "C4": "Pre-procedure tests show no clear contraindication",
+    }
+
+    # Identity fields that at least one document must state, with their names in the output.
+    REQUIRED_IDENTITY = {
+        "name": "patient's name",
+        "date_of_birth": "patient's date of birth",
+        "mrn": "patient's MRN",
+    }
+
+    # What the output calls a missing fact. A fact that isn't listed is called by its field name.
+    FACT_LABELS = {
+        "lung_rads": "Lung-RADS category",
+        "nodule_lobe": "nodule's location or size",
+        "tissue_sampling_recommended": "recommendation for tissue sampling",
+        "procedure": "requested procedure",
+        "cpt_codes": "requested CPT code",
+        "procedure_rationale": "reason for choosing the procedure",
+        "can_tolerate_procedure": "conclusion that the patient can tolerate the procedure",
+        "fev1_percent": "FEV1 result",
+    }
+
+    # Why the case can't be approved.
+    MISSING = "the {label} is missing"
+    MISSING_FROM = "the {label} is missing from the {source}"
+    MISSING_TEST_DOCUMENT = "the {test} test is missing: the case has no {source}"
+    # Added to a missing fact, to say where it could have been.
+    UNVERIFIED_IN = "an unverified value was dropped in {documents}"
+    NOT_REVIEWED = "not reviewed: {documents}"
+
+    UNKNOWN_DOCUMENT_TYPE = "the type of {document} couldn't be identified"
+    NOT_SUSPICIOUS = "Lung-RADS {category} ({document}) isn't in the suspicious set ({suspicious})"
+    SAMPLING_NOT_RECOMMENDED = "{document} doesn't recommend tissue sampling"
+    BIOPSY_NOT_REQUESTED = "the lung biopsy CPT code {cpt_code} isn't requested"
+    UNEXPECTED_CPT_CODE = "CPT code {cpt_code} isn't expected with a lung biopsy"
+    UNVERIFIED_CPT_CODE = "a CPT code requested in {document} couldn't be verified"
+    LOCATION_NOT_IN_RATIONALE = (
+        "the reason for choosing the procedure doesn't refer to the lesion's location"
+    )
+    RANGE_UNREADABLE = "{test} ({document}) has no readable reference range"
+    OUT_OF_RANGE = "{test} {value:g} ({document}) is outside the lab's range {range}"
+    CANNOT_TOLERATE = "{document} concludes that the patient can't tolerate the procedure"
+
+    # Reference ranges as labs print them: "11.0-13.5", "<1.2", ">= 60", optionally with a unit.
+    # A unit starts with a letter or %, so "<1,200" counts as unreadable instead of as "<1".
+    TWO_SIDED_RANGE = re.compile(
+        r"(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)(?:\s*[^\W\d_].*|\s*%)?"
+    )
+    ONE_SIDED_RANGE = re.compile(r"(<=|>=|<|>|≤|≥)\s*(\d+(?:\.\d+)?)(?:\s*[^\W\d_].*|\s*%)?")
+    COMPARISONS = {
+        "<": operator.lt,
+        "<=": operator.le,
+        "≤": operator.le,
+        ">": operator.gt,
+        ">=": operator.ge,
+        "≥": operator.ge,
     }
