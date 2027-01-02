@@ -19,6 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=9.2,<10",
+    "reportlab>=5.2,<6",
     "ruff==0.17.8",
 ]
 

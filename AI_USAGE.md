@@ -27,6 +27,7 @@ _Fill this in during the project. Add entries as they happen, not from memory at
 | 2027-01-01 | Story 0.1 | Proposed no automatic `.env` loading, to avoid an extra dependency | Changed: added python-dotenv. One dependency is worth a frictionless run for the reviewer |
 | 2027-01-01 | Story 0.2 | Wrote the CLI, the `review_case` stub and their tests; proposed exit codes `1` / `2`, logs on stderr, and a stub that returns `MANUAL_REVIEW` so an unfinished build can't approve | Reviewed and approved; stub returning `MANUAL_REVIEW` is the right fail-safe |
 | 2027-01-01 | Story 1.1 | Wrote the schemas, `clinical_rules.toml`, its loader and their tests; checked the API docs and shaped the schema around the nullable-field limit; added a `clinical_rules.py` module that wasn't in the approved structure | Approved: separate `clinical_rules` module, document name added by code so filenames never reach the model, and every field required but nullable so nothing is skipped silently |
+| 2027-01-02 | Story 1.2 | Wrote `ingestion.py`, the test PDF builder and their tests; checked how pdfplumber fails on corrupt, truncated and protected files first; proposed logging documents by position, because a file name could contain a patient's name | Approved: unreadable documents are marked with a reason instead of crashing, logs use document numbers not filenames, and a textless page becomes a non-critical gap so nothing is silently skipped |
 
 ---
 

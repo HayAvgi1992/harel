@@ -147,6 +147,8 @@ Libraries considered for A: **pdfplumber** (MIT, good layout and table handling)
 3. If a field **required for the decision** is missing → `MANUAL_REVIEW`. The reason names the unreadable document and the missing field.
 4. If no decision-required field is missing → decide normally and add a **non-critical gap** naming the unreadable document.
 
+**A page with no text in an otherwise readable document** (e.g. one scanned page): the document stays readable, and a **non-critical gap** names the document and page, so nothing is skipped silently. A decision-required field that is missing as a result still leads to `MANUAL_REVIEW`.
+
 **Why**
 - **We control what reaches the LLM.** We can leave out personal details we don't want to share with an LLM, which protects customer privacy and keeps personal data away from the AI (see §9).
 - **Cheaper in tokens:** the model gets plain text instead of extracting it from full PDFs.
@@ -262,6 +264,7 @@ Code compares only the structured fields extracted from each document; free-text
 | A stated age is off by 1 from the age computed from the DOB | Non-critical gap | Form and notes say 72; computed age is 73 |
 | CPT 31632 ("each additional lobe") requested, but only one lobe targeted | Non-critical gap | Yes |
 | A referenced report is missing, but its result is quoted elsewhere | Non-critical gap | PET-CT report |
+| A page with no text in an otherwise readable document (§4) | Non-critical gap | None |
 | An expected document is missing or unreadable | Material if it holds a decision-required field, otherwise a non-critical gap | None |
 
 **Expected result for the sample case:** `APPROVE` with 3 non-critical gaps.

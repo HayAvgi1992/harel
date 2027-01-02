@@ -110,6 +110,7 @@ harel/
 │
 └── tests/
     ├── fixtures/               # Fictional documents and fake LLM answers (§8)
+    ├── pdf_builder.py          # Builds fictional PDFs at test time (§8)
     ├── fake_llm.py             # Fake LLM client returning prepared answers (§8)
     └── test_*.py               # One test file per module + pipeline + failure paths (§8)
 ```
@@ -280,23 +281,23 @@ Status: Done · Requirement: R2, R3, R7 · Depends on: Story 0.1, DECISIONS §5,
 
 ### Story 1.2: Ingestion
 
-Status: Ready · Requirement: R1 · Depends on: Story 1.1, DECISIONS §4
+Status: Done · Requirement: R1 · Depends on: Story 1.1, DECISIONS §4
 
 **As a** system **I want** every PDF read into text page by page, with unreadable files recorded instead of crashing **so that** later stages get all the text there is and know what's missing.
 
 **Tasks**
-- [ ] `ingestion.py`: pdfplumber per page, keeping page numbers; file name kept as the document reference
-- [ ] A document with no text layer or a read error is marked unreadable with a reason, and the run continues
-- [ ] Logs: start, per-document result, stop (no text logged)
-- [ ] Add `reportlab` to dev deps; test helper that builds fictional PDFs at test time (no binary fixtures committed)
+- [x] `ingestion.py`: pdfplumber per page, keeping page numbers; file name kept as the document reference
+- [x] A document with no text layer or a read error is marked unreadable with a reason, and the run continues
+- [x] Logs: start, per-document result, stop (no text logged)
+- [x] Add `reportlab` to dev deps; test helper that builds fictional PDFs at test time (no binary fixtures committed)
 
 **Acceptance criteria**
-- [ ] A readable fictional PDF returns its text per page with correct page numbers
-- [ ] A broken or image-only PDF is marked unreadable; other documents still load
+- [x] A readable fictional PDF returns its text per page with correct page numbers
+- [x] A broken or image-only PDF is marked unreadable; other documents still load
 
 **Tests**
-- [ ] Happy path: fictional 2-page PDF → 2 pages of text
-- [ ] Failure path: corrupt file → marked unreadable, no exception
+- [x] Happy path: fictional 2-page PDF → 2 pages of text
+- [x] Failure path: corrupt file → marked unreadable, no exception
 
 **Resolved questions**
 - [x] Fixture PDFs are generated at test time with a dev-only writer (`reportlab`). No binary fixtures in the repo (DECISIONS §8).
@@ -437,6 +438,7 @@ Status: Ready · Requirement: R4, R7 · Depends on: Story 1.7, DECISIONS §7
 - [ ] `finding` template from Lung-RADS + location
 - [ ] `reason` templates for `APPROVE` (supporting findings, incl. risk score) and `MANUAL_REVIEW` (every failed check and missing field)
 - [ ] `non_critical_gaps`, `checks` (with citations), `extracted_details`
+- [ ] A page with no text in an otherwise readable document → non-critical gap naming the document and page (§4)
 
 **Acceptance criteria**
 - [ ] Required keys and types match ASSIGNMENT.md exactly
@@ -444,6 +446,7 @@ Status: Ready · Requirement: R4, R7 · Depends on: Story 1.7, DECISIONS §7
 
 **Tests**
 - [ ] Happy path: sample-shaped data → expected required values and key order
+- [ ] Textless page in a readable document → gap naming the document and page
 - [ ] Failure path: `MANUAL_REVIEW` reason lists each failure
 
 ---
