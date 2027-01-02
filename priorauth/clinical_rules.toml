@@ -1,0 +1,36 @@
+# Clinical rules used by the decision (DECISIONS §6, §10). Edit here, not in code.
+
+[lung_rads]
+# Source: American College of Radiology (ACR), Lung-RADS reporting standard.
+# Suspicious means category 4 and above. The case documents give only the category;
+# the scale itself is defined by this standard.
+source = "ACR Lung-RADS reporting standard"
+suspicious_categories = ["4A", "4B", "4X"]
+
+# Every type of document we can recognize. A document of any other type goes to manual review.
+# Being listed here doesn't make a document required (see required_tests).
+# The module tagged document by meanning, the code ask for quotes to prove it.
+[document_types]
+prior_authorization_request = "Prior authorization request form"
+clinical_notes = "Clinical notes"
+ct_report = "CT report"
+pet_ct_report = "PET-CT report"
+laboratory_results = "Laboratory results"
+pulmonary_function_test = "Pulmonary function test report"
+
+# Tests that must be present and OK before approval. "OK" is always judged by the report
+# itself, never by a cut-off of ours:
+#   within_reference_range: every listed lab test is within the range printed by the lab
+#   report_conclusion: the report concludes that the patient can tolerate the procedure
+[[required_tests]]
+name = "coagulation"
+document_type = "laboratory_results"
+ok_when = "within_reference_range"
+lab_tests = ["PT", "INR", "PTT"]
+
+[[required_tests]]
+name = "lung function"
+document_type = "pulmonary_function_test"
+ok_when = "report_conclusion"
+# Fields of DocumentFacts that must also be present in the report.
+required_facts = ["fev1_percent"]

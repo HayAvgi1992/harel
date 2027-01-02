@@ -176,6 +176,8 @@ Status: **Accepted**
    - Every value carries a **quote** and its **document / page** location.
    - Code verifies the quote actually exists in the text we sent. **Unverified values are discarded and treated as missing.**
    - On a failed or truncated response (incl. a schema-enforcement failure), **retry once**. If it fails again, the fields are missing → `MANUAL_REVIEW` (per §4).
+   - **Schema shape:** every field is required but may be `null`, because an optional field can be skipped silently. Fields that are naturally lists use an empty list for "not found". This keeps the schema within the API's limit of 16 nullable fields on `claude-opus-5-5`, our zero-data-retention option (`claude-opus-5-6` has no fixed limit).
+   - **The LLM returns the quote and page; code adds the document.** Each call covers one document, so code already knows which one, and a filename (which could contain a patient's name) is never sent.
 4. **One LLM call per document**, all using the same clinical schema, run **in parallel**, for readable documents only. Code merges and compares the results.
 5. The `reason` text is decided in §7. Either way, the status is fixed by code (§3).
 

@@ -25,6 +25,9 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["priorauth*"]
 
+[tool.setuptools.package-data]
+priorauth = ["*.toml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"

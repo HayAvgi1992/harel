@@ -26,6 +26,7 @@ _Fill this in during the project. Add entries as they happen, not from memory at
 | 2026-12-31 | Story 0.1 | Wrote `pyproject.toml`, `.env.example`, `settings.py` and its tests; proposed `high` as the default effort | Approved after asking what model effort means; high is worth it for a medical decision with few calls |
 | 2027-01-01 | Story 0.1 | Proposed no automatic `.env` loading, to avoid an extra dependency | Changed: added python-dotenv. One dependency is worth a frictionless run for the reviewer |
 | 2027-01-01 | Story 0.2 | Wrote the CLI, the `review_case` stub and their tests; proposed exit codes `1` / `2`, logs on stderr, and a stub that returns `MANUAL_REVIEW` so an unfinished build can't approve | Reviewed and approved; stub returning `MANUAL_REVIEW` is the right fail-safe |
+| 2027-01-01 | Story 1.1 | Wrote the schemas, `clinical_rules.toml`, its loader and their tests; checked the API docs and shaped the schema around the nullable-field limit; added a `clinical_rules.py` module that wasn't in the approved structure | Approved: separate `clinical_rules` module, document name added by code so filenames never reach the model, and every field required but nullable so nothing is skipped silently |
 
 ---
 

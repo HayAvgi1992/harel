@@ -99,6 +99,7 @@ harel/
 │   ├── service.py              # review_case(documents) -> result: runs the pipeline in order (§2)
 │   ├── settings.py             # Reads env vars: model, effort (§5)
 │   ├── clinical_rules.toml     # Lung-RADS suspicious set + source; expected-tests mapping; document types (§6, §10)
+│   ├── clinical_rules.py       # Loads and validates clinical_rules.toml at startup (§6, §10)
 │   ├── schemas.py              # Pydantic models: extracted facts with citations, output contract (§3, §5, §7)
 │   ├── ingestion.py            # PDF → text per page with page numbers; records unreadable docs (§4)
 │   ├── identity.py             # Reads identifiers from headers; redacts text before the LLM (§9)
@@ -128,6 +129,7 @@ ingestion → identity (read + redact) → extraction (per document, parallel, v
 | `service` | Run the pipeline steps in order and pass results between them | Make decisions, call pdfplumber or the LLM directly |
 | `settings` | Read env vars (model, effort) with defaults | Hold clinical rules |
 | `clinical_rules.toml` | The Lung-RADS suspicious set with its ACR source; the expected-tests mapping (test → source document → what "OK" means); the fixed list of document types | Hold code or secrets |
+| `clinical_rules` | Load the TOML and reject an invalid config with a clear message | Apply the rules; hold rule values |
 | `schemas` | Pydantic models: per-document extracted facts (each value with quote, document, page; all nullable); the output contract | Contain logic beyond validation |
 | `ingestion` | Read PDFs with pdfplumber, page by page; mark unreadable documents | Call the LLM; interpret content |
 | `identity` | Read name, DOB, MRN and case number from labeled headers; replace patient mentions with placeholders; delete Medicare ID, address, phones | Ever pass identifiers to the LLM; guess identity from free text |
@@ -253,26 +255,26 @@ Each story builds one stage and tests it alone with fictional data. Story 1.9 wi
 
 ### Story 1.1: Schemas and clinical rules config
 
-Status: Ready · Requirement: R2, R3, R7 · Depends on: Story 0.1, DECISIONS §5, §6, §7, §10
+Status: Done · Requirement: R2, R3, R7 · Depends on: Story 0.1, DECISIONS §5, §6, §7, §10
 
 **As a** developer **I want** the data models and the clinical rules config defined first **so that** every stage speaks the same types and no rule is hard-coded.
 
 **Tasks**
-- [ ] `schemas.py`: `Citation` (document, page, quote); a cited value type (value + citation, nullable); `DocumentFacts` (all R2/R3 fields + document type, all nullable); the output model (required keys exactly as in ASSIGNMENT.md, then `non_critical_gaps`, `checks`, `extracted_details`)
-- [ ] `clinical_rules.toml`:
+- [x] `schemas.py`: `Citation` (document, page, quote) for the output; a cited value type (value + quote + page) for the LLM's answer, with the document added by code; `DocumentFacts` (all R2/R3 fields + document type, all nullable); the output model (required keys exactly as in ASSIGNMENT.md, then `non_critical_gaps`, `checks`, `extracted_details`)
+- [x] `clinical_rules.toml`:
   - Lung-RADS suspicious set `4A`, `4B`, `4X` with the ACR Lung-RADS source next to it
   - **Known document types** (6): prior authorization request form, clinical notes, CT report, PET-CT report, laboratory results, pulmonary function test report
   - **Required tests** (separate list): coagulation → laboratory results → within the lab's reference ranges; lung function → pulmonary function test report → the report's own conclusion
-- [ ] Loader that validates the config at startup
+- [x] `clinical_rules.py`: loader that validates the config at startup
 
 **Acceptance criteria**
-- [ ] The output model serializes the required keys first, exactly as specified, then the 3 extra sections
-- [ ] Known types and required tests are two separate lists; PET-CT is known but not required
-- [ ] An invalid config fails at startup with a clear message
+- [x] The output model serializes the required keys first, exactly as specified, then the 3 extra sections
+- [x] Known types and required tests are two separate lists; PET-CT is known but not required
+- [x] An invalid config fails at startup with a clear message
 
 **Tests**
-- [ ] Happy path: config loads; output model serializes in the right key order with `null` for missing values
-- [ ] Failure path: a required test pointing at an unknown document type is rejected
+- [x] Happy path: config loads; output model serializes in the right key order with `null` for missing values
+- [x] Failure path: a required test pointing at an unknown document type is rejected
 
 ---
 
@@ -337,6 +339,7 @@ Status: Ready · Requirement: R1, R2, R3 · Depends on: Story 1.3, DECISIONS §3
 - [ ] Calls run in parallel for readable documents only
 - [ ] Retry once on a failed, truncated or schema-failed response; after that the document's facts are all missing and the failure is recorded
 - [ ] Logs: start, each attempt, stop with reason (no text or quotes logged)
+- [ ] One live API call with a fictional document, run by hand, to confirm early that the API accepts the `DocumentFacts` schema
 
 **Acceptance criteria**
 - [ ] Fake LLM answers are parsed into `DocumentFacts`
@@ -407,7 +410,8 @@ Status: Ready · Requirement: R5, R6 · Depends on: Story 1.6, DECISIONS §3, §
 
 **Tasks**
 - [ ] `decision.py`: derived values (`coagulation_status` from values vs the lab's reference ranges; age)
-- [ ] C1–C4 per §6, reading the Lung-RADS set and the required-tests mapping from config
+- [ ] Add the lung biopsy CPT code (31629) to `clinical_rules.toml` and its loader, not hardcoded
+- [ ] C1–C4 per §6, reading the Lung-RADS set, the biopsy CPT code and the required-tests mapping from config
 - [ ] Decision-required fields check (missing → `MANUAL_REVIEW` naming the field and document)
 - [ ] Final status: `APPROVE` only if C1–C4 pass, nothing decision-required is missing and no material inconsistency
 - [ ] Each check's result kept with its citations, for the `checks` section

@@ -5,6 +5,8 @@ import sys
 import pytest
 
 import priorauth.__main__ as cli
+from priorauth.clinical_rules import ClinicalRulesError
+from priorauth.service import review_case
 
 
 @pytest.fixture
@@ -40,7 +42,12 @@ def test_only_pdf_files_are_passed_to_the_review(case_dir, monkeypatch):
     (case_dir / "notes.txt").touch()
     (case_dir / "folder.pdf").mkdir()
     received = []
-    monkeypatch.setattr(cli, "review_case", lambda documents: received.extend(documents) or {})
+
+    def recording_review(documents):
+        received.extend(documents)
+        return review_case(documents)
+
+    monkeypatch.setattr(cli, "review_case", recording_review)
 
     assert cli.main([str(case_dir)]) == 0
 
@@ -76,6 +83,19 @@ def test_bad_output_path_fails_before_the_review_runs(
     assert cli.main([str(case_dir), "--output", str(tmp_path / output)]) == 2
 
     assert message in capsys.readouterr().err
+
+
+def test_invalid_clinical_rules_fail_with_a_clear_message(case_dir, capsys, monkeypatch):
+    def failing_review(documents):
+        raise ClinicalRulesError("invalid clinical rules in rules.toml: bad value")
+
+    monkeypatch.setattr(cli, "review_case", failing_review)
+
+    assert cli.main([str(case_dir)]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Error: invalid clinical rules in rules.toml: bad value" in captured.err
 
 
 def test_unexpected_error_does_not_leak_its_details(case_dir, capsys, caplog, monkeypatch):

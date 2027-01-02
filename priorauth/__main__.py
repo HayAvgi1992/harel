@@ -1,12 +1,12 @@
 """Command line interface: `python -m priorauth <case_dir> [--output FILE]` (DECISIONS §2)."""
 
 import argparse
-import json
 import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from priorauth.clinical_rules import ClinicalRulesError
 from priorauth.service import review_case
 
 EXIT_OK = 0
@@ -34,10 +34,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.output is not None:
             _check_output_path(args.output)
         result = review_case(documents)
-        _write_result(json.dumps(result, indent=2, ensure_ascii=False), args.output)
+        _write_result(result.model_dump_json(indent=2), args.output)
     except InputError as error:
         print(f"Error: {error}", file=sys.stderr)
         return EXIT_BAD_INPUT
+    except ClinicalRulesError as error:
+        logger.error("Run stopped: invalid clinical rules")
+        print(f"Error: {error}", file=sys.stderr)
+        return EXIT_UNEXPECTED_ERROR
     except Exception as error:
         # Only the type is logged: an exception message could contain patient data.
         logger.error("Run stopped: unexpected %s", type(error).__name__)
