@@ -40,6 +40,7 @@ Decide in this order. Later decisions depend on earlier ones.
 | 8 | Testing strategy for a non-deterministic component | **Accepted** | All stories |
 | 9 | Handling sensitive health data (PII / PHI) | **Accepted** | Logging, storage |
 | 10 | Document type identification | **Accepted** | Extraction, C4 mapping |
+| 11 | Fixed values in one file | **Accepted** | Code structure |
 
 
 ---
@@ -177,8 +178,12 @@ Status: **Accepted**
    - Every field may be `null`, so the model can say "not found" instead of inventing a value.
    - Every value carries a **quote** and its **document / page** location.
    - Code verifies the quote actually exists in the text we sent. **Unverified values are discarded and treated as missing.**
+   - **A number or code must also appear in its own quote**, because a genuine quote could come with a wrong value (e.g. `4A` with the quote "Lung-RADS Category: 3"). This covers Lung-RADS, CPT codes, nodule size, SUVmax, FEV1, DLCO, age, risk scores, and lab results (test name, value and the range's numbers). Text and yes/no values can't be checked this way; their quotes are shown in the output for human review. A correct number in other units ("1.8 cm" for 18 mm) is dropped, which fails safe.
    - On a failed or truncated response (incl. a schema-enforcement failure), **retry once**. If it fails again, the fields are missing → `MANUAL_REVIEW` (per §4).
-   - **Schema shape:** every field is required but may be `null`, because an optional field can be skipped silently. Fields that are naturally lists use an empty list for "not found". This keeps the schema within the API's limit of 16 nullable fields on `claude-opus-5-5`, our zero-data-retention option (`claude-opus-5-6` has no fixed limit).
+   - **A model refusal counts as a failed call**, with the same single retry. The API's option to retry a refused request on a different model is deliberately **not used**: one known model produces every result.
+   - **The SDK's own retries are kept** (up to two, with a wait in between). They cover connection problems, rate limits and server errors, and are separate from our single retry.
+   - **The failure reason says what went wrong** (no credit, invalid API key, rate limit, refusal and so on) in our own words, in the output as well as the logs. The API's raw message is never shown, because it could contain document text.
+   - **Schema shape:** every field is required but may be `null`, because an optional field can be skipped silently. Fields that are naturally lists use an empty list for "not found". **Tested live (2027-01-02):** `claude-opus-5-6` accepts the schema. `claude-opus-5-5` rejects it with "compiled grammar is too large", even though it's within that model's limit of 16 nullable fields.
    - **The LLM returns the quote and page; code adds the document.** Each call covers one document, so code already knows which one, and a filename (which could contain a patient's name) is never sent.
 4. **One LLM call per document**, all using the same clinical schema, run **in parallel**, for readable documents only. Code merges and compares the results.
 5. The `reason` text is decided in §7. Either way, the status is fixed by code (§3).
@@ -194,7 +199,7 @@ Status: **Accepted**
 
 **Trade-off**
 - We depend on an external provider and its availability.
-- **Data retention:** the default model requires 30-day data retention on the provider side. An organization with a zero-data-retention agreement would need a model that supports it (e.g. `claude-opus-5-5`). What's retained is de-identified clinical text only (§9). Listed in the limitations.
+- **Data retention:** the default model requires 30-day data retention on the provider side. An organization with a zero-data-retention agreement would need a model that supports it. `claude-opus-5-5` does, but it rejects our current schema (see Schema shape), so **zero data retention isn't supported: a known limitation**. We don't shrink the schema for it, because our privacy rests on redacting before sending (§9), not on a retention agreement. What's retained is de-identified clinical text only (§9). Listed in the limitations.
 - The quote check can reject a correct value if the model paraphrases instead of quoting. That fails safe (missing → manual review), and the prompt asks for verbatim quotes.
 
 ---
@@ -418,3 +423,24 @@ Status: **Accepted**
 - Classifying by meaning doesn't break when a title is worded differently ("Laboratory Report" vs "Lab Results").
 
 **Trade-off:** A document of a type not on the list always sends the case to manual review, even if it's irrelevant to the decision. That's deliberate (A6): an unknown document is doubt, and doubt goes to a human. The fix is a config entry.
+
+---
+
+## 11. Fixed Values in One File
+
+Status: **Accepted**
+
+**Context:** Limits, error messages, the prompt, header labels and defaults were constants at the top of each module. Someone new who wants to change one has to search the codebase for it.
+
+**Options considered**
+- A: **One `config.py`, with one class per module.**
+- B: Constants at the top of the module that uses them.
+
+**Decision:** A. Each class in `config.py` is named after the module that uses its values (`Extraction`, `Identity`, `Ingestion`...). The modules hold only logic.
+
+**Kept separate on purpose**
+- **Clinical rules** stay in `clinical_rules.toml` (§6): they're medical knowledge, and someone clinical can review them without reading Python.
+- **Values that differ per run** (API key, model, effort) stay in environment variables or `.env` (§5). Only their defaults are in `config.py`.
+- **Types and the output contract** stay in `schemas.py`.
+
+**Trade-off:** reading a module sometimes means opening a second file to see a value. In return there's one known place to change any of them.

@@ -95,8 +95,8 @@ _Copied from PLAN.md → Assumptions._
 - Only readable, text-based PDFs are supported (no OCR).
 - Patient identity is read from labeled header lines. A different header format isn't extracted automatically; the case goes to `MANUAL_REVIEW` instead of sending identifiers to the LLM (privacy over format flexibility).
 - Name redaction covers the identifier forms we find. Unexpected spelling variants could slip through.
-- De-identified clinical text is sent to an external LLM provider (Anthropic). The default model requires 30-day data retention on the provider side; an organization with a zero-data-retention agreement would need a model that supports it.
-- A correct value can be discarded if the model paraphrases instead of quoting (it then counts as missing and the case goes to manual review).
+- De-identified clinical text is sent to an external LLM provider (Anthropic). **Zero data retention isn't supported:** the default model requires 30-day retention on the provider side, and the alternative we tested, `claude-opus-5-5`, rejects our schema as too large. Privacy rests on removing patient identifiers before anything is sent.
+- A correct value can be discarded if the model paraphrases instead of quoting, or gives a number in other units than its quote (it then counts as missing and the case goes to manual review).
 - _More TBD_
 
 ---

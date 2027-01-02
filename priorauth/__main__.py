@@ -6,13 +6,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from priorauth import config
 from priorauth.clinical_rules import ClinicalRulesError
 from priorauth.service import review_case
-
-EXIT_OK = 0
-EXIT_UNEXPECTED_ERROR = 1
-# Same code argparse uses for invalid arguments.
-EXIT_BAD_INPUT = 2
 
 logger = logging.getLogger(__name__)
 
@@ -25,9 +21,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return the process exit code."""
     args = _parse_args(argv)
     # Logs go to stderr, so stdout holds only the result JSON.
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
+    logging.basicConfig(level=logging.INFO, format=config.Cli.LOG_FORMAT)
 
     try:
         documents = _find_documents(args.case_dir)
@@ -37,17 +31,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         _write_result(result.model_dump_json(indent=2), args.output)
     except InputError as error:
         print(f"Error: {error}", file=sys.stderr)
-        return EXIT_BAD_INPUT
+        return config.Cli.EXIT_BAD_INPUT
     except ClinicalRulesError as error:
         logger.error("Run stopped: invalid clinical rules")
         print(f"Error: {error}", file=sys.stderr)
-        return EXIT_UNEXPECTED_ERROR
+        return config.Cli.EXIT_UNEXPECTED_ERROR
     except Exception as error:
         # Only the type is logged: an exception message could contain patient data.
         logger.error("Run stopped: unexpected %s", type(error).__name__)
         print("Error: the review failed unexpectedly.", file=sys.stderr)
-        return EXIT_UNEXPECTED_ERROR
-    return EXIT_OK
+        return config.Cli.EXIT_UNEXPECTED_ERROR
+    return config.Cli.EXIT_OK
 
 
 def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:

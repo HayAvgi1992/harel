@@ -6,58 +6,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import date, datetime
 
+from priorauth import config
 from priorauth.ingestion import Document, Page
 
 logger = logging.getLogger(__name__)
-
-# "Name:" counts only at the start of a line: "Provider Name:" isn't the patient.
-NAME_LABEL = re.compile(
-    r"(?:\b(?:Patient|Beneficiary)(?:[ \t]+Name)?|^[ \t]*Name)[ \t]*:[ \t]*(.+)",
-    re.IGNORECASE | re.MULTILINE,
-)
-DOB_LABEL = re.compile(
-    r"\b(?:DOB|Date of Birth)[ \t]*:[ \t]*"
-    r"(\d{1,4}[/-]\d{1,2}[/-]\d{1,4}|[A-Z]+[ \t]+\d{1,2},?[ \t]+\d{4})",
-    re.IGNORECASE,
-)
-MRN_LABEL = re.compile(
-    r"\b(?:MRN[ \t:#]*|Medical Record(?:[ \t]+(?:Number|No\.?))?[ \t]*[:#][ \t#:]*)"
-    r"([\w-]*\d[\w-]*)",
-    re.IGNORECASE,
-)
-CASE_NUMBER_LABEL = re.compile(
-    r"\b(?:Tracking|Case)[ \t]*(?:#|Number|No\.?|ID)[ \t]*:?[ \t]*([\w-]*\d[\w-]*)", re.IGNORECASE
-)
-
-# Headers put several labels on one line, so a name ends where the next label starts.
-NEXT_LABEL = re.compile(
-    r"[ \t]+(?:DOB|DOS|MRN|Date|Medical|Accession|Collection|Exam|Test|Report|Visit|Gender|Sex|Age"
-    r"|Tracking|Case)\b[^:#\n]{0,20}[:#].*|[ \t]*[|(].*",
-    re.IGNORECASE,
-)
-NAME_WORD = r"[^\W\d_a-z](?:[^\W\d_]|['-])*\.?"
-FULL_NAME = re.compile(rf"{NAME_WORD}(?:,?[ \t]+{NAME_WORD}){{1,4}}")
-NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
-
-DOB_FORMATS = ("%m/%d/%Y", "%m-%d-%Y", "%Y-%m-%d", "%B %d %Y", "%b %d %Y")
-
-# Patient contact details can't be told apart from a clinic's, so all of them are deleted.
-# No clinical field needs them.
-DELETED = (
-    re.compile(
-        r"\b(?:Medicare[ \t]+(?:ID|Number|No\.?)|MBI)\b[^:\n]{0,10}:[ \t]*\S+", re.IGNORECASE
-    ),
-    # The format of a Medicare Beneficiary Identifier, wherever it appears.
-    re.compile(r"\b[1-9][A-Z][A-Z0-9]\d-?[A-Z][A-Z0-9]\d-?[A-Z]{2}\d{2}\b", re.IGNORECASE),
-    re.compile(r"\S+@\S+"),
-    re.compile(r"(?<!\d)(?:\+?1[-. ]?)?(?:\(\d{3}\)[ ]?|\d{3}[-. ])\d{3}[-. ]\d{4}(?!\d)"),
-    re.compile(r"\baddress[ \t]*:.*", re.IGNORECASE),
-    re.compile(
-        r"\b\d{1,6}[ ](?:[A-Z][\w'.]*[ ]){1,4}"
-        r"(?:Street|St|Avenue|Ave|Boulevard|Blvd|Drive|Road|Rd|Lane|Ln|Court|Way|Place)\b"
-    ),
-    re.compile(r"\b[A-Z][A-Za-z.' ]*,[ ][A-Z]{2}[ ]\d{5}(?:-\d{4})?\b"),
-)
 
 
 @dataclass(frozen=True)
@@ -109,8 +61,7 @@ def redact_documents(
         ):
             document = Document(
                 document.name,
-                unreadable_reason="the patient's name or date of birth can't be read from its "
-                "headers, so its text was withheld from the AI",
+                unreadable_reason=config.Identity.WITHHELD_REASON,
             )
         pages = tuple(
             replace(page, text=_redact(page.text, replacements)) for page in document.pages
@@ -127,10 +78,10 @@ def redact_documents(
 def _read_identity(document: Document) -> Identity:
     text = _join(document.pages)
     readings: dict[str, set] = {
-        "name": {_parse_name(value) for value in NAME_LABEL.findall(text)},
-        "date_of_birth": {_parse_date(value) for value in DOB_LABEL.findall(text)},
-        "mrn": set(MRN_LABEL.findall(text)),
-        "case_number": set(CASE_NUMBER_LABEL.findall(text)),
+        "name": {_parse_name(value) for value in config.Identity.NAME_LABEL.findall(text)},
+        "date_of_birth": {_parse_date(value) for value in config.Identity.DOB_LABEL.findall(text)},
+        "mrn": set(config.Identity.MRN_LABEL.findall(text)),
+        "case_number": set(config.Identity.CASE_NUMBER_LABEL.findall(text)),
     }
     found = {field: values - {None} for field, values in readings.items()}
     if any(len(values) > 1 for values in found.values()):
@@ -146,8 +97,8 @@ def _join(pages: Iterable[Page]) -> str:
 
 def _parse_name(header_value: str) -> str | None:
     """Turn "DOE, JANE Q." or "Jane Q. Doe" into "Jane Q. Doe"."""
-    name = NEXT_LABEL.sub("", header_value).strip().replace("’", "'")
-    if not FULL_NAME.fullmatch(name):
+    name = config.Identity.NEXT_LABEL.sub("", header_value).strip().replace("’", "'")
+    if not config.Identity.FULL_NAME.fullmatch(name):
         return None
     if "," in name:
         last, first = name.split(",", maxsplit=1)
@@ -158,7 +109,7 @@ def _parse_name(header_value: str) -> str | None:
 
 def _parse_date(header_value: str) -> date | None:
     value = " ".join(header_value.replace(",", " ").split())
-    for date_format in DOB_FORMATS:
+    for date_format in config.Identity.DOB_FORMATS:
         try:
             return datetime.strptime(value, date_format).date()
         except ValueError:
@@ -167,7 +118,7 @@ def _parse_date(header_value: str) -> date | None:
 
 
 def _redact(text: str, replacements: Iterable[tuple[int, re.Pattern[str], str]]) -> str:
-    for pattern in DELETED:
+    for pattern in config.Identity.DELETED:
         text = pattern.sub("", text)
     for _, pattern, placeholder in replacements:
         text = pattern.sub(placeholder, text)
@@ -179,15 +130,15 @@ def _replacements(identity: Identity) -> list[tuple[int, re.Pattern[str], str]]:
     found = []
     if identity.case_number:
         pattern = re.compile(re.escape(identity.case_number), re.IGNORECASE)
-        found.append((1, pattern, "[CASE_NUMBER]"))
+        found.append((1, pattern, config.Identity.CASE_NUMBER_PLACEHOLDER))
     if identity.mrn:
         # Report and accession numbers can embed the MRN, so the whole token goes.
         pattern = re.compile(rf"[\w-]*{re.escape(identity.mrn)}[\w-]*", re.IGNORECASE)
-        found.append((2, pattern, "[MRN]"))
+        found.append((2, pattern, config.Identity.MRN_PLACEHOLDER))
     if identity.date_of_birth:
-        found.append((3, _date_pattern(identity.date_of_birth), "[DOB]"))
+        found.append((3, _date_pattern(identity.date_of_birth), config.Identity.DOB_PLACEHOLDER))
     if identity.name:
-        found.append((4, _name_pattern(identity.name), "[PATIENT]"))
+        found.append((4, _name_pattern(identity.name), config.Identity.PATIENT_PLACEHOLDER))
     return found
 
 
@@ -211,7 +162,7 @@ def _date_pattern(value: date) -> re.Pattern[str]:
 def _name_pattern(name: str) -> re.Pattern[str]:
     """Match the name in full, in any order, with a title, or any single part of it."""
     parts = [part.strip(".") for part in re.split(r"[ -]", name)]
-    parts = [part for part in parts if part and part.lower() not in NAME_SUFFIXES]
+    parts = [part for part in parts if part and part.lower() not in config.Identity.NAME_SUFFIXES]
     words = [part for part in parts if len(part) > 1]
     initials = {part[0].upper() for part in parts}
 

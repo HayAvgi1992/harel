@@ -2,21 +2,22 @@ import os
 
 import pytest
 
-from priorauth.settings import DEFAULT_EFFORT, DEFAULT_MODEL, SettingsError, load_settings
+from priorauth import config
+from priorauth.settings import SettingsError, load_settings
 
 
 def test_defaults_when_variables_are_unset():
     settings = load_settings({})
 
-    assert settings.model == DEFAULT_MODEL == "claude-opus-5-6"
-    assert settings.effort == DEFAULT_EFFORT
+    assert settings.model == config.Settings.DEFAULT_MODEL == "claude-opus-5-6"
+    assert settings.effort == config.Settings.DEFAULT_EFFORT
 
 
 def test_empty_variables_fall_back_to_defaults():
     settings = load_settings({"PRIORAUTH_MODEL": "  ", "PRIORAUTH_EFFORT": ""})
 
-    assert settings.model == DEFAULT_MODEL
-    assert settings.effort == DEFAULT_EFFORT
+    assert settings.model == config.Settings.DEFAULT_MODEL
+    assert settings.effort == config.Settings.DEFAULT_EFFORT
 
 
 def test_values_from_environment_are_used():

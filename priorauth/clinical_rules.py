@@ -6,9 +6,8 @@ from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, field_validator, model_validator
 
+from priorauth import config
 from priorauth.schemas import DocumentFacts, StrictModel
-
-RULES_FILE = Path(__file__).with_name("clinical_rules.toml")
 
 # An empty list would silently switch a rule off, so it's rejected everywhere.
 NonEmptyList = Annotated[list[str], Field(min_length=1)]
@@ -63,7 +62,7 @@ class ClinicalRules(StrictModel):
         return self
 
 
-def load_clinical_rules(path: Path = RULES_FILE) -> ClinicalRules:
+def load_clinical_rules(path: Path = config.ClinicalRules.RULES_FILE) -> ClinicalRules:
     """Read the clinical rules, raising ClinicalRulesError if they can't be used."""
     try:
         return ClinicalRules.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))

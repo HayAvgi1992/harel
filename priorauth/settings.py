@@ -7,15 +7,9 @@ from typing import Literal, get_args
 
 from dotenv import find_dotenv, load_dotenv
 
+from priorauth import config
+
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
-
-DEFAULT_MODEL = "claude-opus-5-6"
-# The model's own default is medium; extraction feeds a clinical decision, so we set it
-# explicitly and favor accuracy over cost (DECISIONS §5).
-DEFAULT_EFFORT: Effort = "high"
-
-MODEL_ENV_VAR = "PRIORAUTH_MODEL"
-EFFORT_ENV_VAR = "PRIORAUTH_EFFORT"
 
 
 class SettingsError(ValueError):
@@ -38,13 +32,16 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         load_dotenv(find_dotenv(usecwd=True), override=False)
         environ = os.environ
 
-    model = environ.get(MODEL_ENV_VAR, "").strip() or DEFAULT_MODEL
-    effort = environ.get(EFFORT_ENV_VAR, "").strip() or DEFAULT_EFFORT
+    model = environ.get(config.Settings.MODEL_ENV_VAR, "").strip() or config.Settings.DEFAULT_MODEL
+    effort = (
+        environ.get(config.Settings.EFFORT_ENV_VAR, "").strip() or config.Settings.DEFAULT_EFFORT
+    )
 
     allowed_efforts = get_args(Effort)
     if effort not in allowed_efforts:
         raise SettingsError(
-            f"{EFFORT_ENV_VAR} must be one of {', '.join(allowed_efforts)}; got {effort!r}."
+            f"{config.Settings.EFFORT_ENV_VAR} must be one of {', '.join(allowed_efforts)}; "
+            f"got {effort!r}."
         )
 
     return Settings(model=model, effort=effort)

@@ -1,6 +1,7 @@
 import pytest
 
-from priorauth.clinical_rules import RULES_FILE, ClinicalRulesError, load_clinical_rules
+from priorauth import config
+from priorauth.clinical_rules import ClinicalRulesError, load_clinical_rules
 
 
 @pytest.fixture
@@ -8,7 +9,7 @@ def edited_rules(tmp_path):
     """Write a copy of the real rules file with one piece of text replaced."""
 
     def edit(old, new):
-        text = RULES_FILE.read_text(encoding="utf-8")
+        text = config.ClinicalRules.RULES_FILE.read_text(encoding="utf-8")
         assert old in text
         path = tmp_path / "rules.toml"
         path.write_text(text.replace(old, new), encoding="utf-8")

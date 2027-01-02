@@ -97,6 +97,7 @@ harel/
 ├── priorauth/
 │   ├── __main__.py             # CLI: `python -m priorauth <case_dir> [--output FILE]` (§2)
 │   ├── service.py              # review_case(documents) -> result: runs the pipeline in order (§2)
+│   ├── config.py               # Every fixed value: limits, messages, prompt, labels, defaults; one class per module (§11)
 │   ├── settings.py             # Reads env vars: model, effort (§5)
 │   ├── clinical_rules.toml     # Lung-RADS suspicious set + source; expected-tests mapping; document types (§6, §10)
 │   ├── clinical_rules.py       # Loads and validates clinical_rules.toml at startup (§6, §10)
@@ -128,6 +129,7 @@ ingestion → identity (read + redact) → extraction (per document, parallel, v
 |--------|------|----------|
 | `__main__` | Parse args, call `review_case`, write JSON, exit codes, clear error messages | Contain any review logic |
 | `service` | Run the pipeline steps in order and pass results between them | Make decisions, call pdfplumber or the LLM directly |
+| `config` | Every fixed value of the app, in one class per module | Contain logic; hold clinical rules or secrets |
 | `settings` | Read env vars (model, effort) with defaults | Hold clinical rules |
 | `clinical_rules.toml` | The Lung-RADS suspicious set with its ACR source; the expected-tests mapping (test → source document → what "OK" means); the fixed list of document types | Hold code or secrets |
 | `clinical_rules` | Load the TOML and reject an invalid config with a clear message | Apply the rules; hold rule values |
@@ -143,7 +145,7 @@ ingestion → identity (read + redact) → extraction (per document, parallel, v
 
 **Logging:** standard `logging` in every module, no logging module of our own. Each stage logs **start**, each **attempt**, and **stop with its reason**, so a failure shows where it fell: ingestion, identity, extraction, consistency, decision or report. **Never log document text or patient identifiers** (§9).
 
-**Not included on purpose:** no API layer, database, cache or Docker (§2); no separate prompts folder (the one prompt lives in `extraction.py`).
+**Not included on purpose:** no API layer, database, cache or Docker (§2); no separate prompts folder (the one prompt lives in `config.py`).
 
 ### Open questions for this structure
 
@@ -330,47 +332,49 @@ Status: Done · Requirement: R2 · Depends on: Story 1.2, DECISIONS §9
 
 ### Story 1.4: Extraction with a fake LLM
 
-Status: Ready · Requirement: R1, R2, R3 · Depends on: Story 1.3, DECISIONS §3, §5, §10
+Status: Done · Requirement: R1, R2, R3 · Depends on: Story 1.3, DECISIONS §3, §5, §10
 
 **As a** system **I want** one structured LLM call per redacted document, in parallel, with one retry **so that** facts come back typed, with citations, and failures fail safe.
 
 **Tasks**
-- [ ] `extraction.py`: the prompt (extract facts only, verbatim quotes, `null` when absent, classify the document type against the config list); Claude call with structured output into `DocumentFacts`
-- [ ] The LLM client is passed in, so tests use `tests/fake_llm.py`
-- [ ] Calls run in parallel for readable documents only
-- [ ] Retry once on a failed, truncated or schema-failed response; after that the document's facts are all missing and the failure is recorded
-- [ ] Logs: start, each attempt, stop with reason (no text or quotes logged)
-- [ ] One live API call with a fictional document, run by hand, to confirm early that the API accepts the `DocumentFacts` schema
+- [x] `extraction.py`: the prompt (extract facts only, verbatim quotes, `null` when absent, classify the document type against the config list); Claude call with structured output into `DocumentFacts`
+- [x] The LLM client is passed in, so tests use `tests/fake_llm.py`
+- [x] Calls run in parallel for readable documents only
+- [x] Retry once on a failed, truncated or schema-failed response; after that the document's facts are all missing and the failure is recorded
+- [x] Logs: start, each attempt, stop with reason (no text or quotes logged)
+- [x] One live API call with a fictional document, run by hand, to confirm early that the API accepts the `DocumentFacts` schema (`tests/test_live_extraction.py`, opt-in; passed 2027-01-02 with `claude-opus-5-6`)
 
 **Acceptance criteria**
-- [ ] Fake LLM answers are parsed into `DocumentFacts`
-- [ ] A first failure followed by success → facts used
-- [ ] Two failures → all facts missing, failure recorded, no exception
+- [x] Fake LLM answers are parsed into `DocumentFacts`
+- [x] A first failure followed by success → facts used
+- [x] Two failures → all facts missing, failure recorded, no exception
 
 **Tests**
-- [ ] Happy path: fictional document + fake answer → facts
-- [ ] Failure path: retry succeeds; retry fails
+- [x] Happy path: fictional document + fake answer → facts
+- [x] Failure path: retry succeeds; retry fails
 
 ---
 
 ### Story 1.5: Quote verification
 
-Status: Ready · Requirement: R3 · Depends on: Story 1.4, DECISIONS §5, §10
+Status: Done · Requirement: R3 · Depends on: Story 1.4, DECISIONS §5, §10
 
 **As a** system **I want** every extracted value checked against the text actually sent **so that** a made-up value can't reach the decision.
 
 **Tasks**
-- [ ] Check each citation's quote exists on the cited page of the sent (redacted) text, with whitespace normalized
-- [ ] Unverified value → set to `null`, recorded as dropped
-- [ ] Unverified or unknown document type → document type unknown
+- [x] Check each citation's quote exists on the cited page of the sent (redacted) text, with whitespace normalized
+- [x] A number or code must also appear in its own quote (§5)
+- [x] Unverified value → set to `null`, recorded as dropped
+- [x] Unverified or unknown document type → document type unknown
 
 **Acceptance criteria**
-- [ ] Verified values are kept unchanged
-- [ ] A quote not in the text, or on the wrong page, drops the value
+- [x] Verified values are kept unchanged
+- [x] A quote not in the text, or on the wrong page, drops the value
+- [x] A real quote with a wrong number or code drops the value
 
 **Tests**
-- [ ] Happy path: all quotes verify
-- [ ] Failure path: invented quote → value dropped; invented title → type unknown
+- [x] Happy path: all quotes verify
+- [x] Failure path: invented quote → value dropped; invented title → type unknown
 
 ---
 
@@ -459,7 +463,8 @@ Status: Ready · Requirement: R1–R8 · Depends on: Stories 1.2–1.8, DECISION
 
 **Tasks**
 - [ ] `service.py`: ingestion → identity → extraction → verification → consistency → decision → report
-- [ ] Real Claude client used by the CLI; the fake one by tests
+- [ ] Real Claude client used by the CLI, keeping the SDK's default connection retries (§5); the fake one by tests
+- [ ] Missing credentials → a clear error message and non-zero exit, before any document is processed (the SDK alone raises a generic `TypeError`)
 - [ ] Stage logs show where a failure fell
 
 **Acceptance criteria**
@@ -542,7 +547,7 @@ _More TBD_
 - [ ] How to run tests
 - [ ] Example requests / usage
 - [ ] Brief architecture overview
-- [ ] Assumptions and known limitations
+- [ ] Assumptions and known limitations, incl. zero data retention not supported (§5)
 
 ### Story 5.2: DECISIONS.md
 - [ ] Every decision lists its trade-off honestly

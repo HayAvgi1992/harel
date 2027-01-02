@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pdfplumber
 
+from priorauth import config
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,11 +51,9 @@ def _read_document(path: Path) -> Document:
     except Exception as error:
         # The error's message could contain document content, so only its type is logged.
         logger.warning("Reading a document failed: %s", type(error).__name__)
-        return Document(
-            path.name, unreadable_reason="the file is damaged, protected or can't be opened"
-        )
+        return Document(path.name, unreadable_reason=config.Ingestion.CANNOT_OPEN_REASON)
     if not any(page.text.strip() for page in pages):
-        return Document(path.name, unreadable_reason="the file has no text layer")
+        return Document(path.name, unreadable_reason=config.Ingestion.NO_TEXT_REASON)
     return Document(path.name, pages)
 
 

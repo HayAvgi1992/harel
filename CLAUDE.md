@@ -63,6 +63,7 @@ _Copied from accepted decisions in [DECISIONS.md](./DECISIONS.md)._
 - `ruff check` and `ruff format` must pass before every commit.
 - snake_case for functions, variables and modules; PascalCase for classes and Pydantic models.
 - Clinical rules and thresholds live in config, not in rule code (DECISIONS §6).
+- Fixed values (limits, messages, prompt, labels, defaults) live in `priorauth/config.py`, in the class named after the module that uses them, never as constants at the top of a module (DECISIONS §11).
 
 ### Testing
 - Test behavior, not implementation.
